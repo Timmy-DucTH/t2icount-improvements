@@ -1,1 +1,155 @@
-# zeroshot-fruit-benchmark
+# T2ICount++ — Cải tiến T2ICount cho bài toán đếm vật thể zero-shot
+
+Đồ án môn **CS331 – Thị giác máy tính nâng cao** (UIT). Hạn nộp: **08/12/2026** (báo cáo, code, slide, demo).
+
+Đề tài: tái lập kết quả của **T2ICount** rồi thử nhiều hướng cải tiến, mỗi hướng được đo so với baseline do nhóm tự chạy lại.
+
+- Paper: Qian et al., *T2ICount: Enhancing Cross-modal Understanding for Zero-Shot Counting*, CVPR 2025
+- Code gốc: https://github.com/cha15yq/T2ICount (commit đã dùng: `289d3fb95d435a3d19d2687c02211a40e4477e31`)
+- Môi trường chạy: Kaggle, GPU T4 x1, bật Internet
+
+> **Đọc phần [Tiến độ](#2-tiến-độ) trước** để biết dự án đang ở bước nào. Ai làm xong một bước thì cập nhật bảng đó và ghi thêm vào [Nhật ký](#6-nhật-ký-thay-đổi).
+
+---
+
+## 1. Cấu trúc thư mục
+
+Ký hiệu: ✅ đã có · 🕓 dự kiến, chưa tạo
+
+```
+T2ICount_project/
+├── README.md                          ✅ file này: cấu trúc + tiến độ
+├── 00_setup_reproduce_baseline.ipynb  ✅ cài đặt, tải dữ liệu, tái lập baseline
+├── notebooks/                         🕓 mỗi hướng cải tiến một notebook
+│   ├── 01_A1_overlap_stride.ipynb     🕓
+│   ├── 02_A2_prompt_ensemble.ipynb    🕓
+│   ├── 03_A3_tta_fp16.ipynb           🕓
+│   ├── 04_A4_text_sensitivity.ipynb   🕓
+│   └── 05_A5_fruit_crossdomain.ipynb  🕓
+├── results/                           🕓 tải từ /kaggle/working/results/ về
+│   ├── baseline/                      🕓 CSV từng ảnh + summary.json + compare_published.csv
+│   └── <tên_hướng>/                   🕓 cùng định dạng với baseline
+├── demo/                              🕓 app Gradio
+└── docs/                              🕓 báo cáo, slide, ghi chú paper
+```
+
+Quy ước:
+- Notebook đặt tên theo mẫu `NN_<mã hướng>_<mô_tả>.ipynb`. Mã hướng lấy từ [mục 3](#3-các-hướng-cải-tiến).
+- Mỗi notebook ghi kết quả vào `results/<mã hướng>/`, gồm **CSV từng ảnh** với các cột `name, prompt, gt, pred, abs_err, ...` và file `summary.json`. Nhờ vậy có thể so sánh từng ảnh với baseline.
+- **Không commit** checkpoint, ảnh dataset hay file `.ckpt`/`.pth`. Các file này được tải trực tiếp trên Kaggle (xem [mục 4](#4-cách-chạy)).
+
+---
+
+## 2. Tiến độ
+
+Cập nhật lần cuối: **03/12/2026**
+
+Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc thất bại (ghi lý do)
+
+| # | Bước | Trạng thái | Ghi chú |
+|---|---|---|---|
+| 0.1 | Đọc paper, kiểm tra repo có checkpoint không | ✅ | Có checkpoint chính thức trên Google Drive |
+| 0.2 | Notebook cài đặt và tải dữ liệu | ✅ | Đã tải đủ SD v1.5, checkpoint T2ICount, ảnh FSC-147 (6.146 ảnh) và annotation |
+| 0.3 | Sửa lỗi tương thích thư viện | 🔄 | Đã sửa 4 import. Đã thêm bước ép `transformers<5`. **Chưa chạy lại để xác nhận** |
+| 0.4 | Load model và chạy thử 1 ảnh | ⬜ | Lần chạy 02/12 lỗi vì notebook chạy trên CPU và dùng transformers 5.x |
+| 0.5 | **Tái lập baseline** (FSC-147 val/test, FSC-147-S v1/v2) | ⬜ | Đạt nếu MAE lệch số công bố khoảng ≤ 0.5 |
+| A1 | Cửa sổ trượt chồng nhau | ⬜ | |
+| A2 | Prompt engineering / prompt ensemble | ⬜ | |
+| A3 | Test-time augmentation, fp16 | ⬜ | |
+| A4 | Đánh giá độ nhạy với text (class không có trong ảnh) | ⬜ | |
+| A5 | Đánh giá chéo miền trên tập trái cây | ⬜ | |
+| B1 | Đóng băng U-Net, train lại HSCM + Counter | ⬜ | Tùy chọn, chỉ làm nếu còn thời gian |
+| D1 | Phân tích lỗi và trực quan hóa density map | ⬜ | |
+| D2 | Báo cáo | ⬜ | |
+| D3 | Slide | ⬜ | |
+| D4 | Demo Gradio | ⬜ | |
+
+**Việc tiếp theo:** chạy lại `00_setup_reproduce_baseline.ipynb` với **GPU T4 x1**, rồi kiểm tra output của ô 7 (`missing=` phải xấp xỉ 0) và file `compare_published.csv`.
+
+---
+
+## 3. Các hướng cải tiến
+
+| Mã | Hướng | Căn cứ | Chi phí |
+|---|---|---|---|
+| A1 | Cửa sổ trượt chồng nhau (stride 192 hoặc 256), ghép kết quả bằng trung bình | `test.py` gốc dùng stride = 384, các cửa sổ không chồng nhau | Chỉ suy luận |
+| A2 | Template prompt, từ đồng nghĩa, lấy trung bình density map của nhiều prompt | Paper dùng thẳng tên class làm prompt | Chỉ suy luận |
+| A3 | Test-time augmentation (lật ảnh, nhiều tỉ lệ) và chạy fp16 | Lúc train có rescale ngẫu nhiên trong [1, 2]; code gốc chạy fp32 | Chỉ suy luận |
+| A4 | Nhập prompt cho class không có trong ảnh, kỳ vọng mô hình đếm ra khoảng 0 | Mở rộng ý tưởng của FSC-147-S | Chỉ suy luận |
+| A5 | Đánh giá trên tập trái cây (số bbox YOLO dùng làm số lượng ground-truth) | Paper nêu hướng tương lai là dataset đa dạng hơn | Chỉ suy luận |
+| B1 | Lưu sẵn đặc trưng của U-Net đã đóng băng, train lại HSCM + Counter | Thích nghi miền; thử lại siêu tham số của loss | Train nhẹ |
+| C | Thay backbone (SD 2.1/SDXL), train lại toàn bộ | Paper train 400 epoch trên RTX A6000 | Chỉ ghi ở mục hướng phát triển |
+
+**Quy tắc so sánh công bằng:**
+1. So với **baseline nhóm tự chạy lại**, không so với số trong paper.
+2. Chọn siêu tham số (stride, prompt, tỉ lệ TTA) **trên tập val**. Tập test **chỉ chạy một lần** với cấu hình đã chọn.
+3. Ghi rõ đánh giá trên FSC-147-S **v1 (196 ảnh, bản trong paper) hay v2 (230 ảnh, bản README)**.
+4. Với A5, chỉ gọi là "đánh giá chéo miền", không gọi là zero-shot, vì FSC-147 có thể đã chứa các class trái cây.
+
+---
+
+## 4. Cách chạy
+
+1. Tạo notebook trên Kaggle, chọn **Accelerator = GPU T4 x1** và **Internet = On**. Nếu chạy bằng "Save Version" thì phải bật GPU trước khi bấm Save.
+2. Upload `00_setup_reproduce_baseline.ipynb` rồi chạy từ trên xuống. Notebook tự làm các việc sau:
+   - clone repo gốc và sửa import cho tương thích;
+   - tải Stable Diffusion v1.5 và checkpoint T2ICount vào `/tmp/t2i`;
+   - tải ảnh và annotation FSC-147;
+   - tạo `/kaggle/working/t2i_eval.py`, module suy luận và đánh giá dùng chung cho mọi hướng;
+   - chạy baseline và ghi kết quả vào `/kaggle/working/results/baseline/`.
+3. Tải thư mục `results/` về và đặt vào `results/` của repo.
+
+### Các chỗ đã sửa trong code gốc (ô 4 của notebook)
+
+Các chỗ sửa chỉ đổi import, không đổi logic mô hình.
+
+| File | Lý do |
+|---|---|
+| `ldm/models/diffusion/ddpm.py` | `rank_zero_only` đã chuyển sang `pytorch_lightning.utilities.rank_zero` |
+| `ldm/models/autoencoder.py` | Gói `taming` chỉ dùng cho VQModel, cho phép thiếu |
+| `ldm/modules/encoders/modules.py` | Gói `clip` (openai) không được T2ICount dùng, cho phép thiếu |
+| `models/diff_unet.py` | transformers mới đã bỏ `_expand_mask`, định nghĩa lại hàm này như bản cũ |
+| (ô 3) | transformers 5.x đã bỏ `CLIPTextTransformer` nên cài lại `transformers<5` |
+
+`t2i_eval.py` còn ép `torch.load(weights_only=False)` để load được checkpoint SD trên torch ≥ 2.6.
+
+---
+
+## 5. Kết quả
+
+**Chưa có kết quả thực nghiệm.** Bảng dưới chỉ có số đã công bố để đối chiếu. Cột "Nhóm chạy lại" sẽ được điền từ `results/baseline/compare_published.csv`.
+
+| Tập | MAE công bố | RMSE công bố | Nguồn | MAE nhóm chạy lại | RMSE nhóm chạy lại |
+|---|---|---|---|---|---|
+| FSC-147 val | 13.78 | 58.78 | README repo | – | – |
+| FSC-147 test | 11.76 | 97.86 | README repo / paper Bảng 1 | – | – |
+| FSC-147-S v1 (196 ảnh) | 4.69 | 8.06 | paper Bảng 2 | – | – |
+| FSC-147-S v2 (230 ảnh) | 5.99 | 10.55 | README repo | – | – |
+| CARPK | 8.61 | 13.47 | paper Bảng 3 | – | – |
+
+Bảng kết quả các hướng cải tiến sẽ được thêm sau khi có baseline. Mỗi dòng phải ghi rõ cấu hình và đường dẫn tới file kết quả.
+
+### Những điểm code gốc khác paper (cần nêu trong báo cáo)
+
+- Paper ghi trích đặc trưng ở timestep **t = 1**, còn code dùng **t = 0** và không thêm nhiễu (`models/reg_model.py`). Vì vậy suy luận hoàn toàn tất định.
+- Lệnh train trong README dùng weight decay **5e-5**, còn paper ghi **1e-4**.
+- FSC-147-S có hai phiên bản: v1 (196 ảnh) và v2 (230 ảnh).
+- Metric được in ra với nhãn "MSE" nhưng thực chất là RMSE.
+
+---
+
+## 6. Nhật ký thay đổi
+
+Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
+
+- **03/12/2026** — Tạo README (cấu trúc thư mục và bảng tiến độ).
+- **02/12/2026** — Sửa notebook 00: thêm bước kiểm tra GPU ở ô 1, ép `transformers<5` ở ô 3.
+- **02/12/2026** — Chạy notebook 00 lần đầu. Tải dữ liệu thành công, sửa import thành công, nhưng lỗi ở ô 7 vì chạy trên CPU (`torch 2.11.0+cpu`) và transformers 5.20.2 không còn `CLIPTextTransformer`.
+- **02/12/2026** — Đổi đề tài sang cải tiến T2ICount. Đọc paper và repo, viết notebook 00.
+
+---
+
+## 7. Tài liệu tham khảo
+
+- Qian et al., *T2ICount: Enhancing Cross-modal Understanding for Zero-Shot Counting*, CVPR 2025. Code: https://github.com/cha15yq/T2ICount
+- FSC-147 (ảnh và annotation): https://github.com/cvlab-stonybrook/LearningToCountEverything
