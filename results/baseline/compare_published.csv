@@ -1,0 +1,5 @@
+split,n,MAE_ours,RMSE_ours,MAE_ref,RMSE_ref,nguon,n_padded
+fsc_val,1286,13.8,58.92,13.78,58.78,README,0
+fsc_test,1190,11.67,97.63,11.76,97.86,README / paper Bảng 1,0
+s_v1,196,4.69,8.06,4.69,8.06,paper Bảng 2,0
+s_v2,230,5.99,10.55,5.99,10.55,README,0
