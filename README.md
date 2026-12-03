@@ -9,6 +9,8 @@
 - Môi trường chạy: Kaggle, GPU T4 x1, bật Internet
 
 > **Đọc phần [Tiến độ](#2-tiến-độ) trước** để biết dự án đang ở bước nào. Ai làm xong một bước thì cập nhật bảng đó và ghi thêm vào [Nhật ký](#6-nhật-ký-thay-đổi).
+>
+> **Viết báo cáo / slide:** đọc [mục 8 — Lịch sử phương pháp](#8-lịch-sử-phương-pháp--nguồn-để-viết-báo-cáo-và-slide). Mỗi thí nghiệm mới phải thêm một thẻ vào đó.
 
 ---
 
@@ -56,7 +58,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | 0.4 | Load model và chạy thử 1 ảnh | ✅ | `missing=0`, `unexpected=1` (buffer `position_ids`, vô hại). VRAM đỉnh 5.5 GB, ~1 s/ảnh |
 | 0.5 | **Tái lập baseline** (FSC-147 val/test, FSC-147-S v1/v2) | ✅ | Lệch tối đa 0.09 MAE so với số công bố. Xem [mục 5](#5-kết-quả) |
 | A1 | Cửa sổ trượt chồng nhau | ✅ | Không hiệu quả: stride 192 chỉ −0.04 MAE val, −0.006 test, tốn 1.5× thời gian. Xem 5.3 |
-| A2 | Prompt engineering / prompt ensemble | 🔄 | Notebook `02_A2_prompt_ensemble.ipynb` đã viết, chưa chạy. 5 template (T0 = baseline) + ensemble mean/median ghép offline |
+| A2 | Prompt engineering / prompt ensemble | ✅ | Chọn T2 "a photo of a number of {cls}": test −0.31 MAE (p = 0.09), nhưng FSC-147-S tệ hơn rõ (p < 0.01). Xem 5.3 |
 | A3 | Test-time augmentation, fp16 | ✅ | Adaptive zoom: val −1.43 MAE nhưng test chỉ −0.10 (p = 0.13). Lật ngang −0.12 val. fp16 nhanh 2.6× nhưng NaN 179/300 ảnh (chưa sửa) |
 | A4 | Đánh giá độ nhạy với text (class không có trong ảnh) | ⬜ | |
 | A5 | Đánh giá chéo miền trên tập trái cây | ⬜ | |
@@ -66,7 +68,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | D3 | Slide | ⬜ | |
 | D4 | Demo Gradio | ⬜ | |
 
-**Việc tiếp theo:** chạy notebook 02 (A2). Sau đó A4, rồi notebook tổng hợp (ghép A2 + adaptive zoom, bỏ stride 192).
+**Việc tiếp theo:** sửa NaN fp16 (đang kiểm chứng local), A4, rồi notebook tổng hợp.
 
 ---
 
@@ -181,6 +183,39 @@ Nhận xét:
 - **Phóng to toàn bộ ảnh hại ảnh thưa.** Trên 150 ảnh val có `pred0 ≤ 50`, MAE tăng từ 2.42 lên 4.41 (×1.5) và 6.17 (×2), bias từ +0.05 lên +0.81 / +1.89. Đây là căn cứ cho thiết kế "adaptive".
 - **fp16 (autocast):** trên 300 ảnh val, nhanh 2.6× (0.39 s so với 1.03 s mỗi ảnh). Trên các ảnh không lỗi, lệch tối đa 0.27 so với fp32. Nhưng **179/300 ảnh ra NaN** (tràn số fp16), cần sửa trước khi dùng cho demo.
 
+#### A2 — Prompt template / ensemble (notebook 02, 03/12/2026)
+
+Seed 42, stride 384, fp32. Output: `kaggle_outputs/02_A2/` (local). Hai bước kiểm tra trên Kaggle đều đạt: T0 qua code mới khớp baseline (lệch 0.0); ensemble ghép offline khớp chạy thật (lệch 4e-5).
+
+**Val**, 9 ứng viên (baseline MAE 13.80 / RMSE 58.92):
+
+| Ứng viên | MAE | RMSE |
+|---|---|---|
+| **T2 `a photo of a number of {cls}`** (chọn) | **13.60** | 60.20 |
+| mean(T2, T1, T0) | 13.65 | 59.76 |
+| T1 `a photo of {cls}` | 13.66 | 60.48 |
+| median(T2, T1, T0) | 13.69 | 60.28 |
+| T0 `{cls}` (baseline) | 13.80 | 58.92 |
+| median(T0–T4) | 13.87 | 61.08 |
+| mean(T0–T4) | 14.18 | 67.05 |
+| T3 `{sing}` (số ít) | 15.22 | 78.08 |
+| T4 `a photo of {a_sing}` | 15.89 | 82.19 |
+
+**Test và FSC-147-S, chạy một lần với T2:**
+
+| Tập | MAE baseline → T2 | RMSE baseline → T2 | Ảnh tốt lên / tệ đi | Wilcoxon p |
+|---|---|---|---|---|
+| FSC-147 test | 11.67 → 11.36 | 97.63 → 97.38 | 628 / 562 | 0.09 |
+| FSC-147-S v1 | 4.69 → **7.44** | 8.06 → **17.00** | 90 / 105 | **0.008** (tệ hơn) |
+| FSC-147-S v2 | 5.99 → **8.80** | 10.55 → **18.94** | 102 / 127 | **0.004** (tệ hơn) |
+
+Nhận xét:
+- **"a number of" đẩy mô hình đếm nhiều hơn.** Trên ảnh có ít vật thể, mô hình đếm ảo hàng loạt. FSC-147-S, nhóm GT ≤ 10: bias +4.1 → +6.8. Ví dụ phones `6894` GT 1: 1.4 → 165; bottles `7249` GT 1: 1.6 → 51. Trên test (phần lớn GT 20–500), T2 giúp nhẹ (−0.4 đến −0.6 MAE ở nhóm GT 50–500) nhưng không có ý nghĩa thống kê.
+- **Số ít hóa (T3, T4) hại rõ** (val +1.4 / +2.1 MAE), nhất là birds, shirts. Lý do: model được train với tên class FSC-147 (đa số ở dạng số nhiều), đổi sang số ít là lệch phân phối.
+- **Ensemble không hơn prompt đơn tốt nhất.** Mean của cả 5 bị T3/T4 kéo xuống; median bền hơn nhưng vẫn kém T2.
+- **Thử dùng T2 có điều kiện** (chỉ khi `pred0 > τ`, phân tích offline, *không* dùng để chọn cấu hình): τ càng lớn thì càng ít hại FSC-147-S, nhưng phần lợi trên val/test cũng mất theo. Đánh đổi giữa ảnh thưa và ảnh đông, không có cấu hình nào thắng cả hai.
+- Kết luận: prompt template có ảnh hưởng thật tới số đếm (cả tốt lẫn xấu), nhưng không cải thiện được tổng thể. Đây là bằng chứng cho độ nhạy với text, liên quan trực tiếp tới A4.
+
 ### Những điểm code gốc khác paper (cần nêu trong báo cáo)
 
 - Paper ghi trích đặc trưng ở timestep **t = 1**, còn code dùng **t = 0** và không thêm nhiễu (`models/reg_model.py`). Vì vậy suy luận hoàn toàn tất định.
@@ -194,6 +229,7 @@ Nhận xét:
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
+- **03/12/2026** — Chạy notebook 02 (A2). T2 "a photo of a number of {cls}": test −0.31 MAE (p = 0.09), FSC-147-S tệ hơn có ý nghĩa (p < 0.01). Output local ở `kaggle_outputs/02_A2/`.
 - **03/12/2026** — Chạy notebook 01 (A1 + A3). Test: MAE 11.67 → 11.57, không có ý nghĩa thống kê (p = 0.13). Stride 192 không giúp; fp16 bị NaN. Output giữ local ở `kaggle_outputs/01_A1_A3/`.
 - **03/12/2026** — Viết notebook 02 (A2), so độc lập với baseline. Template có mask trỏ đúng token class trong câu; chỉ template + số ít (`inflect`), không dùng từ đồng nghĩa.
 - **03/12/2026** — Viết notebook 01 (A1 + A3). Chọn cấu hình trên val bằng cách ghép offline từ CSV, test chạy một lần, kiểm định Wilcoxon so với baseline.
@@ -210,3 +246,180 @@ Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — k
 
 - Qian et al., *T2ICount: Enhancing Cross-modal Understanding for Zero-Shot Counting*, CVPR 2025. Code: https://github.com/cha15yq/T2ICount
 - FSC-147 (ảnh và annotation): https://github.com/cvlab-stonybrook/LearningToCountEverything
+
+---
+
+## 8. Lịch sử phương pháp — nguồn để viết báo cáo và slide
+
+Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**, ra **kết quả gì** và rút ra **điều gì**, theo đúng thứ tự thời gian. Mục đích: sau này đọc README là đủ để viết báo cáo (D2) và slide (D3) mà không cần mở lại notebook. Mỗi khi xong một thí nghiệm mới, thêm một thẻ vào 8.4 và một dòng vào 8.3.
+
+### 8.1 Hướng dẫn cho người (hoặc Claude) viết báo cáo / slide
+
+1. **Nguồn số liệu chuẩn:** bảng ở [mục 5](#5-kết-quả). Mục 8 chỉ trích lại số chính; nếu lệch nhau thì tin mục 5 và sửa mục 8. Chép số y nguyên, giữ 2 chữ số thập phân, không tự làm tròn lại.
+2. **Báo cáo kết quả theo test, không theo val.** Val chỉ để chọn cấu hình. Mỗi kết quả test phải đi kèm p-value Wilcoxon và số ảnh tốt lên / tệ đi. Nếu p ≥ 0.05 thì viết "không có ý nghĩa thống kê", không viết "cải thiện".
+3. **Luôn ghi rõ FSC-147-S v1 (196 ảnh, bản trong paper) hay v2 (230 ảnh, bản README repo).**
+4. **Kết quả âm tính là kết quả.** Trình bày theo khung: giả thuyết → thiết kế → kết quả → vì sao không như kỳ vọng → bài học. Không giấu, không làm nhẹ.
+5. **Không bịa hình hay số.** Hình phải vẽ từ file liệt kê trong mục "Hình gợi ý" của từng thẻ. CSV từng ảnh có các cột `name, prompt, gt, pred, abs_err, H, W, padded, sec`.
+6. **Vị trí dữ liệu:** `results/baseline/` có trên GitHub; `kaggle_outputs/<NN_mã>/` **chỉ có ở máy local** (không commit). Nếu làm việc trên bản clone mới thì phải tải lại output Kaggle (xem 8.6).
+7. Thuật ngữ: giữ tiếng Anh cho thuật ngữ kỹ thuật (density map, prompt, stride, TTA, autocast…), kèm giải thích tiếng Việt lần đầu xuất hiện.
+
+### 8.2 Mạch câu chuyện của đồ án
+
+1. **Bài toán:** đếm vật thể zero-shot theo text (class-agnostic counting). Cho ảnh và tên class, mô hình xuất density map; tổng density map là số lượng.
+2. **Mô hình gốc T2ICount (CVPR 2025):** dùng Stable Diffusion v1.5 làm backbone trích đặc trưng (một bước denoise ở t = 0), module HSCM gộp đặc trưng nhiều tầng, Decoder có attention ảnh–text, Regressor xuất density map. Ảnh lớn được cắt thành cửa sổ 384×384.
+3. **Bước 1 — Tái lập (E0):** chạy checkpoint chính thức trên Kaggle T4. Khớp số công bố (lệch ≤ 0.09 MAE). Phải vá 7 chỗ tương thích thư viện (mục 4).
+4. **Bước 2 — Phân tích lỗi baseline:** 4 kiểu lỗi (mục 5.2): ảnh rất đông bị đếm thiếu; vài ảnh bỏ sót / đếm nhầm vật thể; ảnh ít vật thể bị đếm thừa; ảnh rộng phải chia nhiều cửa sổ.
+5. **Bước 3 — Mỗi kiểu lỗi một giả thuyết, chỉ dùng suy luận (không train lại):** stride chồng lấn (E1), lật ngang (E2), adaptive zoom (E3), fp16 để tăng tốc (E4), prompt template / ensemble (E5).
+6. **Bước 4 — Kết quả:** chưa hướng nào cải thiện có ý nghĩa thống kê trên test. Nhưng mỗi hướng cho một phát hiện cụ thể:
+   - Phóng to giúp ảnh đông nhưng hại ảnh thưa → cần thiết kế "adaptive".
+   - Mô hình **rất nhạy với cách viết prompt**: "a number of" làm ảnh 1 vật thể bị đếm ra 165.
+   - Bias của ảnh đông ngược chiều giữa val và test → cấu hình chọn trên val không chuyển được sang test.
+   - fp16 nhanh 2.6× nhưng bị NaN do tràn số trong attention của Decoder.
+7. **Thông điệp chính:** T2ICount mạnh nhưng giòn với các thay đổi lúc suy luận (độ phân giải, prompt). Cải tiến không cần train lại là có giới hạn; cải tiến thật cần thích nghi lúc train (B1) hoặc cơ chế chống đếm ảo khi ít vật thể.
+
+### 8.3 Dòng thời gian
+
+| Mã | Ngày | Phương pháp | Kết quả trên test (MAE baseline 11.67) | Kết luận | Notebook → output |
+|---|---|---|---|---|---|
+| E0 | 02–03/12 | Tái lập baseline | 11.67 (công bố 11.76) | ✅ tái lập được | `00_setup_reproduce_baseline.ipynb` → `results/baseline/` |
+| E1 | 03/12 | A1: stride chồng lấn 256 / 192 | Đóng góp −0.006 | ❌ không hiệu quả | `01_A1_A3_stride_tta.ipynb` → `kaggle_outputs/01_A1_A3/` |
+| E2 | 03/12 | A3: TTA lật ngang | Chỉ đo trên val: −0.12 | ❌ lợi rất nhỏ, tốn 2× | như E1 |
+| E3 | 03/12 | A3: adaptive zoom ×2 khi `pred0 > 200` (+ stride 192) | 11.57 (p = 0.13) | ⚠️ val tốt, test không chuyển được | như E1 |
+| E4 | 03/12 | A3: fp16 (autocast) | Chỉ đo 300 ảnh val: nhanh 2.6×, NaN 179/300 | 🔄 đã tìm ra nguyên nhân NaN, đang kiểm chứng bản vá | như E1 |
+| E5 | 03/12 | A2: prompt template / ensemble | T2: 11.36 (p = 0.09); FSC-147-S tệ hơn có ý nghĩa | ❌ đánh đổi ảnh thưa – ảnh đông | `02_A2_prompt_ensemble.ipynb` → `kaggle_outputs/02_A2/` |
+
+### 8.4 Thẻ thí nghiệm
+
+#### E0 — Tái lập baseline
+
+- **Mục tiêu:** có baseline do nhóm tự chạy để mọi cải tiến so cùng môi trường; kiểm tra paper có tái lập được không.
+- **Thiết lập:** checkpoint `best_model_paper.pth`, SD v1.5, stride 384, fp32, `chunk=4`, seed 42. Kaggle T4, torch 2.11 + cu130, transformers 4.57.6. ~1.02 s/ảnh, VRAM đỉnh 5.5 GB. Toàn bộ 4 tập mất ~49 phút.
+- **Vấn đề kỹ thuật đã gặp** (chi tiết ở [mục 4](#4-cách-chạy)):
+  - Lần chạy đầu vô tình dùng CPU (`torch+cpu`).
+  - transformers 5.x bỏ `CLIPTextTransformer`.
+  - 4 import lỗi thời (`rank_zero_only`, `taming`, `clip`, `_expand_mask`).
+  - Thư mục `datasets/` của repo bị gói HuggingFace `datasets` che tên.
+  - torch ≥ 2.6 mặc định `weights_only=True` khi load checkpoint.
+- **Kết quả:** val 13.80 / 58.92; test 11.67 / 97.63; S-v1 4.69 / 8.06; S-v2 5.99 / 10.55 (MAE / RMSE). Lệch số công bố tối đa 0.09 MAE.
+- **Phát hiện khi đọc code** (khác paper): code dùng t = 0, paper ghi t = 1; weight decay 5e-5 so với 1e-4; nhãn "MSE" thực chất là RMSE; FSC-147-S có 2 phiên bản.
+- **Phân tích lỗi:** mục 5.2. Đây là căn cứ chọn E1–E5.
+- **Hình gợi ý:**
+  - Scatter `gt` vs `pred` (log–log) cho test, từ `results/baseline/fsc_test.csv`.
+  - Bias theo nhóm GT (0–20, 20–50, …, > 500) cho val và test.
+  - Bảng so số công bố, từ `results/baseline/compare_published.csv`.
+
+#### E1 — A1: Cửa sổ trượt chồng lấn
+
+- **Động lực:** 92% ảnh rộng hơn 384 px nên bị cắt thành nhiều cửa sổ. Code gốc dùng stride 384, cửa sổ gần như không chồng nhau (riêng cửa sổ cuối bị dời vào trong). Vật thể ở biên cửa sổ có thể bị đếm sai.
+- **Giả thuyết:** stride nhỏ hơn → mỗi điểm được dự đoán nhiều lần rồi lấy trung bình → giảm hiệu ứng biên.
+- **Phương pháp:** stride 256 và 192, ghép bằng trung bình (dùng sẵn `extract_patches` / `reassemble_patches` của repo). Mọi ảnh cao 384 nên chỉ chồng theo chiều ngang.
+- **Chi phí:** 1.15 s/ảnh (stride 256), 1.22 s/ảnh (stride 192), so với 1.02 của baseline.
+- **Kết quả:** val 13.83 (256), 13.76 (192), baseline 13.80. Trên test, phần đóng góp của stride 192 trong cấu hình chọn là −0.006 MAE.
+- **Phân tích:** FSC-147-S tệ đi toàn bộ do stride 192, và gần như hết do một ảnh (`6894` phones, GT 1, dự đoán 1.4 → 65.7). Thêm cửa sổ chồng lấn có thể *tạo thêm* đếm ảo thay vì làm mượt.
+- **Bài học:** hiệu ứng biên không phải nguồn lỗi đáng kể của T2ICount. Lỗi chính nằm ở ảnh đông và ở text.
+- **Hình gợi ý:** sơ đồ cửa sổ stride 384 / 192 trên một ảnh rộng; density map ảnh `6894` theo hai stride (phải chạy lại để vẽ).
+
+#### E2 — A3: TTA lật ngang
+
+- **Giả thuyết:** trung bình density map của ảnh gốc và ảnh lật ngang giúp giảm phương sai dự đoán.
+- **Phương pháp:** `predict(flip=True)`: chạy thêm ảnh lật, lật density map lại rồi lấy trung bình.
+- **Chi phí:** 2.19 s/ảnh, gấp 2.1 lần baseline.
+- **Kết quả (chỉ val):** 13.68 / 58.33, so với 13.80 / 58.92. Khi ghép với adaptive zoom thì không hơn stride 384 (12.40 so với 12.40). Không được chọn nên không có số test.
+- **Bài học:** dự đoán của T2ICount gần như bất biến với phép lật; TTA kiểu này không đáng chi phí gấp đôi.
+
+#### E3 — A3: Adaptive zoom
+
+- **Động lực (mục 5.2):** ảnh GT > 500 bị đếm thiếu nặng (bias −267 trên val, −413 trên test). Lúc train, ảnh được rescale ngẫu nhiên ×[1, 2] (density chia cho scale², nên tổng không đổi); lúc test thì không → vật thể nhỏ trong ảnh đông có thể nhỏ hơn mức mô hình quen.
+- **Giả thuyết:** phóng to ảnh trước khi đếm giúp ảnh đông. Nhưng phóng to mọi ảnh vừa tốn (×2.7–3.4 thời gian) vừa có thể làm ảnh thưa bị đếm thừa thêm.
+- **Phương pháp (đóng góp thiết kế của nhóm):** chạy baseline lấy `pred0` (không dùng GT, hợp lệ khi suy luận). Nếu `pred0 > τ` thì phóng to ảnh ×s (bilinear) và đếm lại; số đếm lấy thẳng là tổng density map trên ảnh phóng to.
+- **Thiết kế thí nghiệm tiết kiệm GPU:** zoom chỉ chạy một lần trên 406 ảnh val có `pred0 > 50`. Các ngưỡng τ ∈ {50, 100, 150, 200, 300} được ghép offline từ CSV. Ghép offline cho kết quả giống chạy thật vì suy luận tất định (ô 7 kiểm tra lệch 0.0). Tổng cộng 44 cấu hình (4 cách chạy ảnh thường × 11 lựa chọn zoom) mà chỉ tốn GPU cho 6 lượt chạy.
+- **Đối chứng:** 150 ảnh val thưa (`pred0 ≤ 50`) được phóng to toàn bộ: MAE 2.42 → 4.41 (×1.5) và 6.17 (×2); bias +0.05 → +0.81 / +1.89. **Xác nhận phóng to hại ảnh thưa**, đây là lý do phải dùng "adaptive".
+- **Kết quả:** val 12.37 / 46.90 (−1.43 MAE, −12 RMSE). Test 11.57 / 94.75 (−0.10 MAE, −2.9 RMSE), p = 0.13, 169 ảnh tốt lên / 153 tệ đi. Toàn bộ mức giảm trên test đến từ zoom.
+- **Vì sao val không chuyển sang test:**
+  1. Bias của ảnh GT 200–500 ngược chiều: val đếm thiếu (−57), test đếm thừa (+15). Zoom làm tăng số đếm nên giúp val, hại test.
+  2. Hiệu quả dao động mạnh theo ảnh. Tốt lên: sheep `7639` 271 → 55 (GT 20), sunglasses `2009` 375 → 249 (GT 198). Tệ đi: apples `2219` 386 → 19 (GT 356), markers `6658` 456 → 801 (GT 361).
+  3. Chọn τ trong 44 cấu hình gây overfit val.
+- **Bài học:** độ phân giải đầu vào ảnh hưởng mạnh tới số đếm, nhưng không theo một chiều cố định. Muốn dùng zoom cần một tín hiệu tốt hơn `pred0` để quyết định khi nào phóng to (ví dụ độ tin cậy, kích thước vật thể ước lượng).
+- **Hình gợi ý:**
+  - MAE val theo τ cho zoom ×1.5 / ×2, từ `kaggle_outputs/01_A1_A3/val_candidates.csv`.
+  - Bar MAE / bias của tập đối chứng (baseline / ×1.5 / ×2), từ `val_zoom*_control.csv` join `results/baseline/fsc_val.csv`.
+  - Ví dụ ảnh tốt lên / tệ đi trên test, từ `final_fsc_test.csv`.
+
+#### E4 — A3: fp16 (autocast) và lỗi NaN
+
+- **Động lực:** tăng tốc suy luận cho demo và cho các thí nghiệm sau.
+- **Kết quả đo (300 ảnh val đầu):** 0.41 s/ảnh so với 1.03 (nhanh 2.6×), VRAM đỉnh 7.9 GB. Trên 121 ảnh không lỗi, lệch fp32 tối đa 0.27, MAE gần như trùng. Nhưng **179/300 ảnh ra NaN**, tập trung theo class: seagulls 36/37, flamingos 34/35, birds 49/57; pills 0/3.
+- **Chẩn đoán** (chạy local trên RTX 4050, forward hook tìm module đầu tiên ra NaN):
+  - Giả thuyết ban đầu (attention của U-Net Stable Diffusion) **bị bác bỏ**.
+  - NaN xuất hiện đầu tiên ở `decoder.regressor.self_attn1`, class `Attention` trong `models/decoder.py` của T2ICount.
+  - q và k chỉ cỡ 150, nhưng `q @ kᵀ` (tính *trước* khi chia √d, mỗi head 32 chiều) vượt 65504 (giới hạn fp16) → inf → softmax ra NaN. Ảnh pills không lỗi cũng đã đạt 45 800 (70% giới hạn).
+- **Bài học kỹ thuật:** trong `torch.autocast`, phép `@` tự ép input về fp16 *kể cả khi tensor đã là fp32*. Muốn tính một đoạn bằng fp32 thì phải tắt autocast cho đoạn đó (`with torch.autocast(..., enabled=False)`), không chỉ gọi `.float()`.
+- **Bản vá (đang kiểm chứng):** tính `q @ kᵀ`, chia √d và softmax bằng fp32 với autocast tắt; phần còn lại giữ fp16. Khi chạy fp32 thì bản vá không đổi gì, nên baseline giữ nguyên. *Cập nhật số NaN, MAE, tốc độ sau khi kiểm chứng xong.*
+- **Hình gợi ý:** bảng số ảnh NaN theo class, từ `kaggle_outputs/01_A1_A3/val_fp16.csv`; sơ đồ luồng tính attention đánh dấu điểm tràn số.
+
+#### E5 — A2: Prompt template và prompt ensemble
+
+- **Động lực:** vài ảnh bị bỏ sót hoàn toàn hoặc đếm nhầm vật thể (sheep GT ~195 → 0; legos GT 13 → 809), FSC-147-S bị đếm thừa. Đây là lỗi phía text. Paper dùng thẳng tên class làm prompt.
+- **Giả thuyết:** prompt giàu ngữ cảnh hơn, hoặc trung bình nhiều prompt, cho text embedding ổn định hơn.
+- **Hiểu cơ chế trước khi thiết kế** (`models/reg_model.py`):
+  - CLIP mã hóa cả câu (77 token); U-Net cross-attention dùng toàn bộ.
+  - `prompt_attn_mask` chọn các token của *tên class* để lấy trung bình làm `text_feat` cho Decoder.
+  - ⇒ Khi dùng template, mask phải dời tới đúng vị trí tên class trong câu. Nhóm viết `make_mask_template` và kiểm tra token(prefix) + token(class) = token(câu).
+- **Phương pháp:** 5 template: T0 `{cls}` (baseline), T1 `a photo of {cls}`, T2 `a photo of a number of {cls}`, T3 `{sing}` (số ít, dùng `inflect`), T4 `a photo of {a_sing}`. Ensemble mean / median ghép offline (trung bình density map = trung bình số đếm vì tổng là phép tuyến tính; chạy thật trên 10 ảnh xác nhận lệch 4e-5). 9 ứng viên.
+- **Kết quả:** val: T2 tốt nhất, 13.60 (baseline 13.80). Test 11.36 (−0.31, p = 0.09, 628 tốt lên / 562 tệ đi). FSC-147-S **tệ hơn có ý nghĩa**: v1 4.69 → 7.44 (p = 0.008), v2 5.99 → 8.80 (p = 0.004).
+- **Phân tích:**
+  - "a number of" đẩy mô hình đếm nhiều hơn. FSC-147-S nhóm GT ≤ 10: bias +4.1 → +6.8; phones `6894` GT 1: 1.4 → 165.
+  - Số ít hóa hại rõ (val +1.4 / +2.1), do lệch phân phối so với tên class lúc train.
+  - Ensemble không hơn template đơn tốt nhất.
+  - Dùng T2 có điều kiện theo `pred0` (phân tích sau, không dùng để chọn) chỉ dịch chuyển điểm cân bằng giữa ảnh thưa và ảnh đông.
+- **Bài học:** số đếm của T2ICount phụ thuộc mạnh vào cách viết prompt, kể cả khi tên class không đổi. Đây là điểm yếu về độ bền (robustness) đáng nêu, và là động lực cho A4.
+- **Hình gợi ý:**
+  - Bar MAE val của 9 ứng viên, từ `kaggle_outputs/02_A2/val_candidates.csv`.
+  - Heatmap MAE theo class × template, từ `val_per_class.csv`.
+  - Ví dụ phones `6894` với T0 và T2, từ `final_fsc147s_v1.csv` join baseline.
+
+### 8.5 Giao thức đánh giá chung (dùng cho phần Phương pháp của báo cáo)
+
+- **Chọn trên val, test chạy một lần.** Mọi siêu tham số (stride, scale, τ, template, cách gộp) chọn theo MAE val. Test và FSC-147-S chỉ chạy một lần với cấu hình đã chọn.
+- **So với baseline nhóm tự chạy,** cùng môi trường, ở mức từng ảnh.
+- **Kiểm định Wilcoxon signed-rank** (kiểm định cặp, phi tham số) trên `abs_err` từng ảnh, kèm số ảnh tốt lên / tệ đi. Chọn Wilcoxon vì sai số lệch rất nặng (vài ảnh đông chi phối MAE/RMSE), nên không giả định phân phối chuẩn.
+- **Kiểm tra trước mỗi thí nghiệm:** cấu hình mặc định qua code mới phải khớp baseline trên 30 ảnh (đã đạt lệch 0.0 ở cả notebook 01 và 02).
+- **Ghép offline:** vì suy luận tất định (t = 0, không nhiễu, cuDNN deterministic) và số đếm là tổng density map (tuyến tính), nhiều cấu hình được tính từ CSV mà không chạy lại GPU. Mỗi lần dùng đều có kiểm tra khớp với chạy thật.
+- **Môi trường:** Kaggle T4 16 GB, seed 42, `chunk=4`. Thời gian ghi trong cột `sec` của CSV và `summary.json`.
+
+### 8.6 Lấy lại dữ liệu khi làm việc trên máy khác
+
+- `results/baseline/` có sẵn trên GitHub.
+- Output các notebook khác tải bằng Kaggle CLI:
+  `kaggle kernels output ductran696/<tên-notebook> -p kaggle_outputs/<NN_mã>`.
+  Trên Windows cần đặt `PYTHONUTF8=1` (tránh lỗi encoding làm file log rỗng). Nếu token không nằm ở `~/.kaggle/` thì đặt thêm `KAGGLE_CONFIG_DIR`.
+- Sau khi tải: giữ file log và nội dung `results/<mã>/`, xóa bản clone `T2ICount/`, `t2i_eval.py`, `__pycache__`.
+
+### 8.7 Khung báo cáo và slide gợi ý
+
+**Báo cáo:**
+1. Giới thiệu: bài toán, động lực, đóng góp.
+2. Nghiên cứu liên quan: class-agnostic counting, text-guided counting, diffusion features.
+3. Phương pháp T2ICount: tóm tắt kiến trúc (8.2 ý 2).
+4. Tái lập: môi trường, vấn đề tương thích, kết quả (E0), khác biệt code – paper.
+5. Phân tích lỗi baseline (5.2).
+6. Các hướng cải tiến: mỗi hướng một tiểu mục theo thẻ E1–E5 (động lực → phương pháp → kết quả → phân tích).
+7. Giao thức đánh giá (8.5).
+8. Thảo luận: thông điệp chính (8.2 ý 7), hạn chế (overfit val, kích thước val nhỏ ở ảnh đông, chỉ suy luận).
+9. Kết luận và hướng phát triển (B1, C, cơ chế chống đếm ảo).
+
+**Slide (~12–15 trang):**
+1. Tiêu đề.
+2. Bài toán.
+3. Kiến trúc T2ICount.
+4. Tái lập: bảng khớp số.
+5. Phân tích lỗi: 4 kiểu lỗi.
+6. Tổng quan 5 thí nghiệm (bảng 8.3).
+7. E3 adaptive zoom: ý tưởng + đối chứng ảnh thưa.
+8. E3: vì sao val không chuyển sang test.
+9. E5 prompt: mask template + bảng kết quả.
+10. E5: ví dụ "a number of" gây đếm ảo.
+11. E4 fp16: tràn số và bản vá.
+12. Bảng tổng kết test + p-value.
+13. Bài học và hướng phát triển.
+14. Demo.
