@@ -59,7 +59,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | 0.5 | **Tái lập baseline** (FSC-147 val/test, FSC-147-S v1/v2) | ✅ | Lệch tối đa 0.09 MAE so với số công bố. Xem [mục 5](#5-kết-quả) |
 | A1 | Cửa sổ trượt chồng nhau | ✅ | Không hiệu quả: stride 192 chỉ −0.04 MAE val, −0.006 test, tốn 1.5× thời gian. Xem 5.3 |
 | A2 | Prompt engineering / prompt ensemble | ✅ | Chọn T2 "a photo of a number of {cls}": test −0.31 MAE (p = 0.09), nhưng FSC-147-S tệ hơn rõ (p < 0.01). Xem 5.3 |
-| A3 | Test-time augmentation, fp16 | ✅ | Adaptive zoom: val −1.43 MAE nhưng test chỉ −0.10 (p = 0.13). Lật ngang −0.12 val. fp16 nhanh 2.6× nhưng NaN 179/300 ảnh (chưa sửa) |
+| A3 | Test-time augmentation, fp16 | ✅ | Adaptive zoom: val −1.43 MAE nhưng test chỉ −0.10 (p = 0.13). Lật ngang −0.12 val. fp16 nhanh 2.6× nhưng NaN 179/300 ảnh → **đã sửa** (bản vá (e) ô 4: 0 NaN, MAE như fp32; tốc độ trên T4 chưa đo lại) |
 | A4 | Đánh giá độ nhạy với text (class không có trong ảnh) | ⬜ | |
 | A5 | Đánh giá chéo miền trên tập trái cây | ⬜ | |
 | B1 | Đóng băng U-Net, train lại HSCM + Counter | ⬜ | Tùy chọn, chỉ làm nếu còn thời gian |
@@ -68,7 +68,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | D3 | Slide | ⬜ | |
 | D4 | Demo Gradio | ⬜ | |
 
-**Việc tiếp theo:** sửa NaN fp16 (đang kiểm chứng local), A4, rồi notebook tổng hợp.
+**Việc tiếp theo:** A4, rồi notebook tổng hợp (đo lại tốc độ fp16 có vá trên T4 trong lần chạy đó).
 
 ---
 
@@ -105,7 +105,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 
 ### Các chỗ đã sửa trong code gốc (ô 4 của notebook)
 
-Các chỗ sửa chỉ đổi import, không đổi logic mô hình.
+Các bản vá (a)–(d) chỉ đổi import. Bản vá (e) đổi kiểu số (dtype) khi tính attention của decoder, không đổi logic mô hình.
 
 | File | Lý do |
 |---|---|
@@ -115,6 +115,7 @@ Các chỗ sửa chỉ đổi import, không đổi logic mô hình.
 | `models/diff_unet.py` | transformers mới đã bỏ `_expand_mask`, định nghĩa lại hàm này như bản cũ |
 | (ô 3) | transformers 5.x đã bỏ `CLIPTextTransformer` nên cài lại `transformers<5` |
 | (ô 6) `datasets/dataset.py` | Thư mục không có `__init__.py`, bị gói HF `datasets` che mất nên load theo đường dẫn file |
+| `models/decoder.py` (bản vá (e), ô 4 notebook 00) | **Sửa lỗi NaN khi chạy fp16:** tính `q @ kᵀ` và softmax bằng fp32, tắt autocast cho đoạn này. Chạy fp32 thì kết quả không đổi (đã kiểm: lệch 0.0). Notebook 01, 02 chạy trước khi có bản vá này |
 
 `t2i_eval.py` còn ép `torch.load(weights_only=False)` để load được checkpoint SD trên torch ≥ 2.6.
 
@@ -181,7 +182,7 @@ Nhận xét:
   - Hiệu quả trên từng ảnh dao động mạnh. Tốt lên: sheep `7639` 271 → 55 (GT 20), sunglasses `2009` 375 → 249 (GT 198). Tệ đi: apples `2219` 386 → 19 (GT 356), markers `6658` 456 → 801 (GT 361).
   - Chọn τ trên val gây overfit.
 - **Phóng to toàn bộ ảnh hại ảnh thưa.** Trên 150 ảnh val có `pred0 ≤ 50`, MAE tăng từ 2.42 lên 4.41 (×1.5) và 6.17 (×2), bias từ +0.05 lên +0.81 / +1.89. Đây là căn cứ cho thiết kế "adaptive".
-- **fp16 (autocast):** trên 300 ảnh val, nhanh 2.6× (0.39 s so với 1.03 s mỗi ảnh). Trên các ảnh không lỗi, lệch tối đa 0.27 so với fp32. Nhưng **179/300 ảnh ra NaN** (tràn số fp16), cần sửa trước khi dùng cho demo.
+- **fp16 (autocast):** trên 300 ảnh val, nhanh 2.6× (0.39 s so với 1.03 s mỗi ảnh). Trên các ảnh không lỗi, lệch tối đa 0.27 so với fp32. Nhưng **179/300 ảnh ra NaN** (tràn số fp16). **Đã sửa** bằng bản vá (e) — xem thẻ E4 ở mục 8.4.
 
 #### A2 — Prompt template / ensemble (notebook 02, 03/12/2026)
 
@@ -229,6 +230,8 @@ Nhận xét:
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
+- **03/12/2026** — Sửa lỗi NaN fp16: nguyên nhân là `q @ kᵀ` tràn fp16 trong `Attention` của `models/decoder.py` (không phải U-Net). Thêm bản vá (e) vào ô 4 notebook 00. Kiểm chứng local trên 300 ảnh val: NaN 179 → 0, MAE 17.977 (fp32: 17.979); fp32 không đổi.
+- **03/12/2026** — Thêm mục 8 (lịch sử phương pháp, nguồn cho báo cáo và slide).
 - **03/12/2026** — Chạy notebook 02 (A2). T2 "a photo of a number of {cls}": test −0.31 MAE (p = 0.09), FSC-147-S tệ hơn có ý nghĩa (p < 0.01). Output local ở `kaggle_outputs/02_A2/`.
 - **03/12/2026** — Chạy notebook 01 (A1 + A3). Test: MAE 11.67 → 11.57, không có ý nghĩa thống kê (p = 0.13). Stride 192 không giúp; fp16 bị NaN. Output giữ local ở `kaggle_outputs/01_A1_A3/`.
 - **03/12/2026** — Viết notebook 02 (A2), so độc lập với baseline. Template có mask trỏ đúng token class trong câu; chỉ template + số ít (`inflect`), không dùng từ đồng nghĩa.
@@ -285,7 +288,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E1 | 03/12 | A1: stride chồng lấn 256 / 192 | Đóng góp −0.006 | ❌ không hiệu quả | `01_A1_A3_stride_tta.ipynb` → `kaggle_outputs/01_A1_A3/` |
 | E2 | 03/12 | A3: TTA lật ngang | Chỉ đo trên val: −0.12 | ❌ lợi rất nhỏ, tốn 2× | như E1 |
 | E3 | 03/12 | A3: adaptive zoom ×2 khi `pred0 > 200` (+ stride 192) | 11.57 (p = 0.13) | ⚠️ val tốt, test không chuyển được | như E1 |
-| E4 | 03/12 | A3: fp16 (autocast) | Chỉ đo 300 ảnh val: nhanh 2.6×, NaN 179/300 | 🔄 đã tìm ra nguyên nhân NaN, đang kiểm chứng bản vá | như E1 |
+| E4 | 03/12 | A3: fp16 (autocast) + sửa NaN | Chỉ đo 300 ảnh val: nhanh 2.6×; NaN 179 → 0 sau bản vá, MAE 17.977 so với 17.979 (fp32) | ✅ sửa xong; tốc độ trên T4 chưa đo lại | như E1; kiểm chứng local (RTX 4050) |
 | E5 | 03/12 | A2: prompt template / ensemble | T2: 11.36 (p = 0.09); FSC-147-S tệ hơn có ý nghĩa | ❌ đánh đổi ảnh thưa – ảnh đông | `02_A2_prompt_ensemble.ipynb` → `kaggle_outputs/02_A2/` |
 
 ### 8.4 Thẻ thí nghiệm
@@ -354,7 +357,18 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
   - NaN xuất hiện đầu tiên ở `decoder.regressor.self_attn1`, class `Attention` trong `models/decoder.py` của T2ICount.
   - q và k chỉ cỡ 150, nhưng `q @ kᵀ` (tính *trước* khi chia √d, mỗi head 32 chiều) vượt 65504 (giới hạn fp16) → inf → softmax ra NaN. Ảnh pills không lỗi cũng đã đạt 45 800 (70% giới hạn).
 - **Bài học kỹ thuật:** trong `torch.autocast`, phép `@` tự ép input về fp16 *kể cả khi tensor đã là fp32*. Muốn tính một đoạn bằng fp32 thì phải tắt autocast cho đoạn đó (`with torch.autocast(..., enabled=False)`), không chỉ gọi `.float()`.
-- **Bản vá (đang kiểm chứng):** tính `q @ kᵀ`, chia √d và softmax bằng fp32 với autocast tắt; phần còn lại giữ fp16. Khi chạy fp32 thì bản vá không đổi gì, nên baseline giữ nguyên. *Cập nhật số NaN, MAE, tốc độ sau khi kiểm chứng xong.*
+- **Bản vá** (bản vá (e) ở ô 4 notebook 00): tính `q @ kᵀ`, chia √d và softmax bằng fp32 với autocast tắt; phần còn lại giữ fp16.
+- **Kiểm chứng** (local, RTX 4050, cùng 300 ảnh val, cùng code notebook):
+
+  | Lượt | NaN | MAE (ảnh hợp lệ) |
+  |---|---|---|
+  | fp32 gốc | 0 | 17.979 (Kaggle: 17.978) |
+  | fp16 không vá | 179 (trùng 100% các ảnh NaN trên Kaggle) | 39.163 |
+  | **fp16 có vá** | **0** | **17.977** |
+  | fp32 có vá (30 ảnh) | 0 | lệch fp32 gốc **0.0**, baseline giữ nguyên |
+
+  fp16 có vá lệch fp32 trung bình 0.016, tối đa 0.36 mỗi ảnh. Trên các ảnh từng NaN, lệch tối đa 0.22.
+- **Tốc độ:** chưa đo lại trên T4. Trên RTX 4050 6 GB, fp16 *chậm hơn* fp32 (6.5 s so với 0.57 s mỗi ảnh) vì autocast giữ thêm bản trọng số fp16, VRAM đỉnh 6.6 GB vượt 6 GB nên tràn sang RAM. Đây là giới hạn của máy local, không phải của bản vá. Số 2.6× ở trên đo trên T4 16 GB.
 - **Hình gợi ý:** bảng số ảnh NaN theo class, từ `kaggle_outputs/01_A1_A3/val_fp16.csv`; sơ đồ luồng tính attention đánh dấu điểm tràn số.
 
 #### E5 — A2: Prompt template và prompt ensemble
