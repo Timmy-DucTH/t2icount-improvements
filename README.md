@@ -21,21 +21,23 @@ T2ICount_project/
 ├── README.md                          ✅ file này: cấu trúc + tiến độ
 ├── 00_setup_reproduce_baseline.ipynb  ✅ cài đặt, tải dữ liệu, tái lập baseline
 ├── notebooks/                         🕓 mỗi hướng cải tiến một notebook
-│   ├── 01_A1_overlap_stride.ipynb     🕓
-│   ├── 02_A2_prompt_ensemble.ipynb    🕓
-│   ├── 03_A3_tta_fp16.ipynb           🕓
+│   ├── 01_A1_A3_stride_tta.ipynb      ✅ A1 + A3 gộp (dùng chung code); hiện đặt ở thư mục gốc
+│   ├── 02_A2_prompt_ensemble.ipynb    ✅ hiện đặt ở thư mục gốc
 │   ├── 04_A4_text_sensitivity.ipynb   🕓
 │   └── 05_A5_fruit_crossdomain.ipynb  🕓
-├── results/                           ✅ tải từ /kaggle/working/results/ về
-│   ├── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv
-│   └── <tên_hướng>/                   🕓 cùng định dạng với baseline
+├── results/
+│   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
+├── kaggle_outputs/                    ✅ KHÔNG commit (.gitignore): output tải từ Kaggle của các hướng cải tiến
+│   ├── 01_A1_A3/                      ✅ thư mục rỗng, chờ output notebook 01 + file log
+│   └── 02_A2/                         ✅ thư mục rỗng, chờ output notebook 02 + file log
 ├── demo/                              🕓 app Gradio
 └── docs/                              🕓 báo cáo, slide, ghi chú paper
 ```
 
 Quy ước:
 - Notebook đặt tên theo mẫu `NN_<mã hướng>_<mô_tả>.ipynb`. Mã hướng lấy từ [mục 3](#3-các-hướng-cải-tiến).
-- Mỗi notebook ghi kết quả vào `results/<mã hướng>/`, gồm **CSV từng ảnh** với các cột `name, prompt, gt, pred, abs_err, ...` và file `summary.json`. Nhờ vậy có thể so sánh từng ảnh với baseline.
+- Trên Kaggle, mỗi notebook ghi kết quả vào `/kaggle/working/results/<mã hướng>/`, gồm **CSV từng ảnh** với các cột `name, prompt, gt, pred, abs_err, ...` và file `summary.json`. Nhờ vậy có thể so sánh từng ảnh với baseline.
+- Output Kaggle của các hướng cải tiến (CSV + file log) tải về `kaggle_outputs/<NN_mã hướng>/`, giữ local, **không commit**. Chỉ `results/baseline/` được commit vì các notebook tải baseline từ GitHub. Số liệu cuối cùng ghi vào [mục 5](#5-kết-quả) của README.
 - **Không commit** checkpoint, ảnh dataset hay file `.ckpt`/`.pth`. Các file này được tải trực tiếp trên Kaggle (xem [mục 4](#4-cách-chạy)).
 
 ---
@@ -53,9 +55,9 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | 0.3 | Sửa lỗi tương thích thư viện | ✅ | 4 bản vá import + `transformers<5` (4.57.6) + load `datasets/dataset.py` theo đường dẫn (trùng tên gói HF `datasets`) |
 | 0.4 | Load model và chạy thử 1 ảnh | ✅ | `missing=0`, `unexpected=1` (buffer `position_ids`, vô hại). VRAM đỉnh 5.5 GB, ~1 s/ảnh |
 | 0.5 | **Tái lập baseline** (FSC-147 val/test, FSC-147-S v1/v2) | ✅ | Lệch tối đa 0.09 MAE so với số công bố. Xem [mục 5](#5-kết-quả) |
-| A1 | Cửa sổ trượt chồng nhau | ⬜ | |
-| A2 | Prompt engineering / prompt ensemble | ⬜ | |
-| A3 | Test-time augmentation, fp16 | ⬜ | |
+| A1 | Cửa sổ trượt chồng nhau | ✅ | Không hiệu quả: stride 192 chỉ −0.04 MAE val, −0.006 test, tốn 1.5× thời gian. Xem 5.3 |
+| A2 | Prompt engineering / prompt ensemble | 🔄 | Notebook `02_A2_prompt_ensemble.ipynb` đã viết, chưa chạy. 5 template (T0 = baseline) + ensemble mean/median ghép offline |
+| A3 | Test-time augmentation, fp16 | ✅ | Adaptive zoom: val −1.43 MAE nhưng test chỉ −0.10 (p = 0.13). Lật ngang −0.12 val. fp16 nhanh 2.6× nhưng NaN 179/300 ảnh (chưa sửa) |
 | A4 | Đánh giá độ nhạy với text (class không có trong ảnh) | ⬜ | |
 | A5 | Đánh giá chéo miền trên tập trái cây | ⬜ | |
 | B1 | Đóng băng U-Net, train lại HSCM + Counter | ⬜ | Tùy chọn, chỉ làm nếu còn thời gian |
@@ -64,7 +66,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | D3 | Slide | ⬜ | |
 | D4 | Demo Gradio | ⬜ | |
 
-**Việc tiếp theo:** làm các hướng chỉ cần suy luận (A1–A4), chọn cấu hình trên val. Ưu tiên theo phân tích lỗi baseline ở [mục 5](#5-kết-quả).
+**Việc tiếp theo:** chạy notebook 02 (A2). Sau đó A4, rồi notebook tổng hợp (ghép A2 + adaptive zoom, bỏ stride 192).
 
 ---
 
@@ -97,7 +99,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
    - tải ảnh và annotation FSC-147;
    - tạo `/kaggle/working/t2i_eval.py`, module suy luận và đánh giá dùng chung cho mọi hướng;
    - chạy baseline và ghi kết quả vào `/kaggle/working/results/baseline/`.
-3. Tải thư mục `results/` về và đặt vào `results/` của repo.
+3. Tải output về: baseline (notebook 00) đặt vào `results/baseline/`; các notebook khác đặt vào `kaggle_outputs/<NN_mã hướng>/` (không commit), kèm file log.
 
 ### Các chỗ đã sửa trong code gốc (ô 4 của notebook)
 
@@ -144,7 +146,40 @@ Chênh lệch nhỏ ở val/test nhiều khả năng do khác phiên bản thư 
 
 ### 5.3 Các hướng cải tiến
 
-Sẽ được thêm sau. Mỗi dòng phải ghi rõ cấu hình và đường dẫn tới file kết quả.
+#### A1 + A3 (notebook 01, 03/12/2026)
+
+Seed 42, fp32, `chunk=4`, prompt = tên class. Output: `kaggle_outputs/01_A1_A3/` (local).
+
+**Val** (baseline MAE 13.80 / RMSE 58.92), chọn 1 trong 44 cấu hình:
+
+| Cấu hình | MAE | RMSE |
+|---|---|---|
+| A1: stride 256 | 13.83 | 58.89 |
+| A1: stride 192 | 13.76 | 58.80 |
+| A3: lật ngang | 13.68 | 58.33 |
+| A3: adaptive zoom ×2, τ = 200 (stride 384) | 12.40 | 46.94 |
+| **Chọn:** stride 192 + adaptive zoom ×2, τ = 200 | **12.37** | **46.90** |
+
+Adaptive zoom: chạy baseline lấy `pred0`; nếu `pred0 > τ` thì phóng to ảnh ×s rồi đếm lại.
+
+**Test và FSC-147-S, chạy một lần** với cấu hình chọn:
+
+| Tập | MAE baseline → mới | RMSE baseline → mới | Ảnh tốt lên / tệ đi | Wilcoxon p |
+|---|---|---|---|---|
+| FSC-147 test | 11.67 → 11.57 | 97.63 → 94.75 | 169 / 153 | 0.13 |
+| FSC-147-S v1 | 4.69 → 5.04 | 8.06 → 9.37 | 18 / 19 | 0.54 |
+| FSC-147-S v2 | 5.99 → 6.25 | 10.55 → 11.39 | 25 / 26 | 0.93 |
+
+Không thay đổi nào có ý nghĩa thống kê.
+
+Nhận xét:
+- **Stride chồng lấn (A1) gần như không có tác dụng.** Trên val, stride 384 + zoom chỉ kém cấu hình chọn 0.03 MAE. Trên test, phần đóng góp của stride 192 là −0.006 MAE. FSC-147-S tệ đi **hoàn toàn do stride 192** (zoom không kích hoạt ảnh nào), và gần như toàn bộ do **một ảnh**: `6894` phones, GT 1, dự đoán 1.4 → 65.7. Một cửa sổ chồng lấn thêm vào gây ra đếm ảo hàng loạt.
+- **Adaptive zoom giúp mạnh trên val nhưng gần như không lặp lại trên test.** Nguyên nhân:
+  - Val: ảnh GT 200–500 bị đếm thiếu (bias −57). Test: đếm thừa (bias +15). Zoom làm tăng số đếm nên giúp val, hại test.
+  - Hiệu quả trên từng ảnh dao động mạnh. Tốt lên: sheep `7639` 271 → 55 (GT 20), sunglasses `2009` 375 → 249 (GT 198). Tệ đi: apples `2219` 386 → 19 (GT 356), markers `6658` 456 → 801 (GT 361).
+  - Chọn τ trên val gây overfit.
+- **Phóng to toàn bộ ảnh hại ảnh thưa.** Trên 150 ảnh val có `pred0 ≤ 50`, MAE tăng từ 2.42 lên 4.41 (×1.5) và 6.17 (×2), bias từ +0.05 lên +0.81 / +1.89. Đây là căn cứ cho thiết kế "adaptive".
+- **fp16 (autocast):** trên 300 ảnh val, nhanh 2.6× (0.39 s so với 1.03 s mỗi ảnh). Trên các ảnh không lỗi, lệch tối đa 0.27 so với fp32. Nhưng **179/300 ảnh ra NaN** (tràn số fp16), cần sửa trước khi dùng cho demo.
 
 ### Những điểm code gốc khác paper (cần nêu trong báo cáo)
 
@@ -159,6 +194,9 @@ Sẽ được thêm sau. Mỗi dòng phải ghi rõ cấu hình và đường d�
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
+- **03/12/2026** — Chạy notebook 01 (A1 + A3). Test: MAE 11.67 → 11.57, không có ý nghĩa thống kê (p = 0.13). Stride 192 không giúp; fp16 bị NaN. Output giữ local ở `kaggle_outputs/01_A1_A3/`.
+- **03/12/2026** — Viết notebook 02 (A2), so độc lập với baseline. Template có mask trỏ đúng token class trong câu; chỉ template + số ít (`inflect`), không dùng từ đồng nghĩa.
+- **03/12/2026** — Viết notebook 01 (A1 + A3). Chọn cấu hình trên val bằng cách ghép offline từ CSV, test chạy một lần, kiểm định Wilcoxon so với baseline.
 - **03/12/2026** — Tái lập baseline thành công (MAE lệch ≤ 0.09 so với số công bố), lưu `results/baseline/`, thêm phân tích lỗi vào mục 5.2.
 - **03/12/2026** — Sửa ô 6: load `datasets/dataset.py` theo đường dẫn vì trùng tên với gói HF `datasets` (lỗi `ModuleNotFoundError` ở ô 7).
 - **03/12/2026** — Tạo README (cấu trúc thư mục và bảng tiến độ).

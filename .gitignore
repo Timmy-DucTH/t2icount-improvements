@@ -1,0 +1,2 @@
+# Kết quả từ Kaggle (CSV, log) giữ local, không commit. Chỉ results/baseline/ được commit.
+kaggle_outputs/
