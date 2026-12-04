@@ -21,17 +21,17 @@ Ký hiệu: ✅ đã có · 🕓 dự kiến, chưa tạo
 ```
 T2ICount_project/
 ├── README.md                          ✅ file này: cấu trúc + tiến độ
-├── 00_setup_reproduce_baseline.ipynb  ✅ cài đặt, tải dữ liệu, tái lập baseline
-├── notebooks/                         🕓 mỗi hướng cải tiến một notebook
-│   ├── 01_A1_A3_stride_tta.ipynb      ✅ A1 + A3 gộp (dùng chung code); hiện đặt ở thư mục gốc
-│   ├── 02_A2_prompt_ensemble.ipynb    ✅ hiện đặt ở thư mục gốc
+├── notebooks/                         ✅ mỗi notebook có ô "Kết quả" ngay dưới tiêu đề
+│   ├── 00_setup_reproduce_baseline.ipynb  ✅ cài đặt, tải dữ liệu, tái lập baseline
+│   ├── 01_A1_A3_stride_tta.ipynb      ✅ A1 + A3 gộp (dùng chung code)
+│   ├── 02_A2_prompt_ensemble.ipynb    ✅
 │   ├── 04_A4_text_sensitivity.ipynb   🕓
 │   └── 05_A5_fruit_crossdomain.ipynb  🕓
 ├── results/
 │   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
 ├── kaggle_outputs/                    ✅ KHÔNG commit (.gitignore): output tải từ Kaggle của các hướng cải tiến
-│   ├── 01_A1_A3/                      ✅ thư mục rỗng, chờ output notebook 01 + file log
-│   └── 02_A2/                         ✅ thư mục rỗng, chờ output notebook 02 + file log
+│   ├── 01_A1_A3/                      ✅ output notebook 01 + file log
+│   └── 02_A2/                         ✅ output notebook 02 + file log
 ├── demo/                              🕓 app Gradio
 └── docs/                              🕓 báo cáo, slide, ghi chú paper
 ```
@@ -95,7 +95,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 ## 4. Cách chạy
 
 1. Tạo notebook trên Kaggle, chọn **Accelerator = GPU T4 x1** và **Internet = On**. Nếu chạy bằng "Save Version" thì phải bật GPU trước khi bấm Save.
-2. Upload `00_setup_reproduce_baseline.ipynb` rồi chạy từ trên xuống. Notebook tự làm các việc sau:
+2. Upload `notebooks/00_setup_reproduce_baseline.ipynb` rồi chạy từ trên xuống. Notebook tự làm các việc sau:
    - clone repo gốc và sửa import cho tương thích;
    - tải Stable Diffusion v1.5 và checkpoint T2ICount vào `/tmp/t2i`;
    - tải ảnh và annotation FSC-147;
@@ -230,6 +230,7 @@ Nhận xét:
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
+- **04/12/2026** — Cập nhật 3 notebook trong `notebooks/`: ô 4 của 01, 02 đồng bộ với 00 (có bản vá fp16 (e), đọc/ghi UTF-8); thêm ô "Kết quả" dưới tiêu đề; bỏ các hướng dẫn kiểu debug. Logic fp32 không đổi.
 - **04/12/2026** — Quyết định không làm notebook tổng hợp (adaptive zoom và T2 đều không có ý nghĩa thống kê). Thứ tự còn lại: A4 → D1 → D4 → D2/D3.
 - **03/12/2026** — Sửa lỗi NaN fp16: nguyên nhân là `q @ kᵀ` tràn fp16 trong `Attention` của `models/decoder.py` (không phải U-Net). Thêm bản vá (e) vào ô 4 notebook 00. Kiểm chứng local trên 300 ảnh val: NaN 179 → 0, MAE 17.977 (fp32: 17.979); fp32 không đổi.
 - **03/12/2026** — Thêm mục 8 (lịch sử phương pháp, nguồn cho báo cáo và slide).
@@ -285,12 +286,12 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 
 | Mã | Ngày | Phương pháp | Kết quả trên test (MAE baseline 11.67) | Kết luận | Notebook → output |
 |---|---|---|---|---|---|
-| E0 | 02–03/12 | Tái lập baseline | 11.67 (công bố 11.76) | ✅ tái lập được | `00_setup_reproduce_baseline.ipynb` → `results/baseline/` |
-| E1 | 03/12 | A1: stride chồng lấn 256 / 192 | Đóng góp −0.006 | ❌ không hiệu quả | `01_A1_A3_stride_tta.ipynb` → `kaggle_outputs/01_A1_A3/` |
+| E0 | 02–03/12 | Tái lập baseline | 11.67 (công bố 11.76) | ✅ tái lập được | `notebooks/00_setup_reproduce_baseline.ipynb` → `results/baseline/` |
+| E1 | 03/12 | A1: stride chồng lấn 256 / 192 | Đóng góp −0.006 | ❌ không hiệu quả | `notebooks/01_A1_A3_stride_tta.ipynb` → `kaggle_outputs/01_A1_A3/` |
 | E2 | 03/12 | A3: TTA lật ngang | Chỉ đo trên val: −0.12 | ❌ lợi rất nhỏ, tốn 2× | như E1 |
 | E3 | 03/12 | A3: adaptive zoom ×2 khi `pred0 > 200` (+ stride 192) | 11.57 (p = 0.13) | ⚠️ val tốt, test không chuyển được | như E1 |
 | E4 | 03/12 | A3: fp16 (autocast) + sửa NaN | Chỉ đo 300 ảnh val: nhanh 2.6×; NaN 179 → 0 sau bản vá, MAE 17.977 so với 17.979 (fp32) | ✅ sửa xong; tốc độ trên T4 chưa đo lại | như E1; kiểm chứng local (RTX 4050) |
-| E5 | 03/12 | A2: prompt template / ensemble | T2: 11.36 (p = 0.09); FSC-147-S tệ hơn có ý nghĩa | ❌ đánh đổi ảnh thưa – ảnh đông | `02_A2_prompt_ensemble.ipynb` → `kaggle_outputs/02_A2/` |
+| E5 | 03/12 | A2: prompt template / ensemble | T2: 11.36 (p = 0.09); FSC-147-S tệ hơn có ý nghĩa | ❌ đánh đổi ảnh thưa – ảnh đông | `notebooks/02_A2_prompt_ensemble.ipynb` → `kaggle_outputs/02_A2/` |
 
 ### 8.4 Thẻ thí nghiệm
 
