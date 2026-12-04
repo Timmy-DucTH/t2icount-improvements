@@ -26,7 +26,7 @@ T2ICount_project/
 │   ├── 01_A1_A3_stride_tta.ipynb      ✅ A1 + A3 gộp (dùng chung code); hiện đặt ở thư mục gốc
 │   ├── 02_A2_prompt_ensemble.ipynb    ✅ hiện đặt ở thư mục gốc
 │   ├── 04_A4_text_sensitivity.ipynb   🕓
-│   └── 05_A5_fruit_crossdomain.ipynb  🕓
+├── 05_A5_fruit_crossdomain.ipynb        ✅ A5
 ├── results/
 │   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
 ├── kaggle_outputs/                    ✅ KHÔNG commit (.gitignore): output tải từ Kaggle của các hướng cải tiến
@@ -61,7 +61,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A2 | Prompt engineering / prompt ensemble | ✅ | Chọn T2 "a photo of a number of {cls}": test −0.31 MAE (p = 0.09), nhưng FSC-147-S tệ hơn rõ (p < 0.01). Xem 5.3 |
 | A3 | Test-time augmentation, fp16 | ✅ | Adaptive zoom: val −1.43 MAE nhưng test chỉ −0.10 (p = 0.13). Lật ngang −0.12 val. fp16 nhanh 2.6× nhưng NaN 179/300 ảnh → **đã sửa** (bản vá (e) ô 4: 0 NaN, MAE như fp32; tốc độ trên T4 chưa đo lại) |
 | A4 | Đánh giá độ nhạy với text (class không có trong ảnh) | ⬜ | |
-| A5 | Đánh giá chéo miền trên tập trái cây | ⬜ | |
+| A5 | Đánh giá chéo miền trên tập trái cây | ✅ | 147 cặp ảnh–lớp trên 134 ảnh. MAE 4.47, RMSE 9.79, bias +4.21. Xem mục 5.4. |
 | B1 | Đóng băng U-Net, train lại HSCM + Counter | ⬜ | Tùy chọn, chỉ làm nếu còn thời gian |
 | D1 | Phân tích lỗi và trực quan hóa density map | ⬜ | |
 | D2 | Báo cáo | ⬜ | |
@@ -223,6 +223,24 @@ Nhận xét:
 - Lệnh train trong README dùng weight decay **5e-5**, còn paper ghi **1e-4**.
 - FSC-147-S có hai phiên bản: v1 (196 ảnh) và v2 (230 ảnh).
 - Metric được in ra với nhãn "MSE" nhưng thực chất là RMSE.
+
+### 5.4 A5 — Đánh giá chéo miền trên ảnh trái cây
+
+Dùng split `val` của [Fruit Detection YOLO](https://www.kaggle.com/datasets/itsmeaman03/fruit-detection-yolo). Tập đánh giá có 134 ảnh, 9 lớp, 311 bounding box và 147 cặp ảnh–lớp với GT từ 1 trở lên. GT là số box của lớp mục tiêu trong file nhãn YOLO. T2ICount nhận toàn bộ ảnh và tên lớp làm prompt, rồi cộng bản đồ mật độ để ra số đếm.
+
+Dùng checkpoint baseline ở fp32 với `stride=384`, `chunk=4`. Ảnh được đổi chiều cao về 384 px và giữ tỷ lệ.
+
+| Chỉ số | Giá trị |
+|---|---:|
+| MAE | 4.47 quả/cặp |
+| RMSE | 9.79 quả/cặp |
+| Bias (dự đoán − GT) | +4.21 quả/cặp |
+| Cặp đếm thừa | 120/147 (81.6%) |
+| MAE của mốc luôn đoán 1 quả trên cùng tập cặp | 1.12 quả/cặp |
+
+Lớp dứa có MAE 24.39 và chiếm 51.9% tổng sai số tuyệt đối, với 14/147 cặp. Ảnh `Pineapple-18.jpeg` có GT là 1 quả dứa và dự đoán 43.10. Khi loại lớp dứa để phân tích, MAE của 8 lớp còn lại là 2.37.
+
+Kết quả áp dụng cho split `val` và các cặp có GT từ 1 trở lên. Chạy [notebook A5](05_A5_fruit_crossdomain.ipynb) trên Kaggle để xuất CSV theo từng cặp, JSON tổng hợp và hình minh họa vào `/kaggle/working/results/A5/`.
 
 ---
 
@@ -400,6 +418,8 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 - **Kiểm tra trước mỗi thí nghiệm:** cấu hình mặc định qua code mới phải khớp baseline trên 30 ảnh (đã đạt lệch 0.0 ở cả notebook 01 và 02).
 - **Ghép offline:** vì suy luận tất định (t = 0, không nhiễu, cuDNN deterministic) và số đếm là tổng density map (tuyến tính), nhiều cấu hình được tính từ CSV mà không chạy lại GPU. Mỗi lần dùng đều có kiểm tra khớp với chạy thật.
 - **Môi trường:** Kaggle T4 16 GB, seed 42, `chunk=4`. Thời gian ghi trong cột `sec` của CSV và `summary.json`.
+
+**A5 — Giao thức đánh giá chéo miền:** Dùng checkpoint baseline trên toàn bộ split `val` của Fruit Detection YOLO. Đếm box theo từng lớp có mặt trong ảnh và tính MAE, RMSE, bias theo cặp ảnh–lớp. Xem mục 5.4 để biết thiết lập và kết quả.
 
 ### 8.6 Lấy lại dữ liệu khi làm việc trên máy khác
 
