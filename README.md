@@ -46,7 +46,7 @@ Quy ước:
 
 ## 2. Tiến độ
 
-Cập nhật lần cuối: **03/12/2026**
+Cập nhật lần cuối: **05/12/2026**
 
 Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc thất bại (ghi lý do)
 
@@ -59,7 +59,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | 0.5 | **Tái lập baseline** (FSC-147 val/test, FSC-147-S v1/v2) | ✅ | Lệch tối đa 0.09 MAE so với số công bố. Xem [mục 5](#5-kết-quả) |
 | A1 | Cửa sổ trượt chồng nhau | ✅ | Không hiệu quả: stride 192 chỉ −0.04 MAE val, −0.006 test, tốn 1.5× thời gian. Xem 5.3 |
 | A2 | Prompt engineering / prompt ensemble | ✅ | Chọn T2 "a photo of a number of {cls}": test −0.31 MAE (p = 0.09), nhưng FSC-147-S tệ hơn rõ (p < 0.01). Xem 5.3 |
-| A3 | Test-time augmentation, fp16 | ✅ | Adaptive zoom: val −1.43 MAE nhưng test chỉ −0.10 (p = 0.13). Lật ngang −0.12 val. fp16 nhanh 2.6× nhưng NaN 179/300 ảnh → **đã sửa** (bản vá (e) ô 4: 0 NaN, MAE như fp32; tốc độ trên T4 chưa đo lại) |
+| A3 | Test-time augmentation, fp16 | ✅ | Adaptive zoom: val −1.43 MAE nhưng test chỉ −0.10 (p = 0.13). Lật ngang −0.12 val. fp16 nhanh 2.6× nhưng NaN 179/300 ảnh → **đã sửa** (bản vá (e) ô 4). Chạy lại trên T4 (05/12): 0 NaN, MAE 17.979 so với 17.978 (fp32), nhanh 2.8× |
 | A4 | Đánh giá độ nhạy với text (class không có trong ảnh) | ⬜ | |
 | A5 | Đánh giá chéo miền trên tập trái cây | ⬜ | |
 | B1 | Đóng băng U-Net, train lại HSCM + Counter | ⬜ | Tùy chọn, chỉ làm nếu còn thời gian |
@@ -68,7 +68,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | D3 | Slide | ⬜ | |
 | D4 | Demo Gradio | ⬜ | |
 
-**Việc tiếp theo:** A4 → D1 (hình density map) → D4 (demo, đo lại tốc độ fp16 có vá trên T4) → D2/D3. **Không làm notebook tổng hợp:** adaptive zoom (test p = 0.13) và template T2 (test p = 0.09, FSC-147-S tệ hơn có ý nghĩa) đều không có ý nghĩa thống kê, nên ghép lại khó ra kết quả mới mà vẫn tốn khoảng 3 giờ GPU.
+**Việc tiếp theo:** A4 → D1 (hình density map) → D4 (demo, dùng fp16 có vá) → D2/D3. **Không làm notebook tổng hợp:** adaptive zoom (test p = 0.13) và template T2 (test p = 0.09, FSC-147-S tệ hơn có ý nghĩa) đều không có ý nghĩa thống kê, nên ghép lại khó ra kết quả mới mà vẫn tốn khoảng 3 giờ GPU.
 
 ---
 
@@ -182,7 +182,7 @@ Nhận xét:
   - Hiệu quả trên từng ảnh dao động mạnh. Tốt lên: sheep `7639` 271 → 55 (GT 20), sunglasses `2009` 375 → 249 (GT 198). Tệ đi: apples `2219` 386 → 19 (GT 356), markers `6658` 456 → 801 (GT 361).
   - Chọn τ trên val gây overfit.
 - **Phóng to toàn bộ ảnh hại ảnh thưa.** Trên 150 ảnh val có `pred0 ≤ 50`, MAE tăng từ 2.42 lên 4.41 (×1.5) và 6.17 (×2), bias từ +0.05 lên +0.81 / +1.89. Đây là căn cứ cho thiết kế "adaptive".
-- **fp16 (autocast):** trên 300 ảnh val, nhanh 2.6× (0.39 s so với 1.03 s mỗi ảnh). Trên các ảnh không lỗi, lệch tối đa 0.27 so với fp32. Nhưng **179/300 ảnh ra NaN** (tràn số fp16). **Đã sửa** bằng bản vá (e) — xem thẻ E4 ở mục 8.4.
+- **fp16 (autocast):** trên 300 ảnh val, nhanh 2.6× (0.39 s so với 1.03 s mỗi ảnh). Trên các ảnh không lỗi, lệch tối đa 0.27 so với fp32. Nhưng **179/300 ảnh ra NaN** (tràn số fp16). **Đã sửa** bằng bản vá (e). Chạy lại notebook 01 trên T4 (05/12) có bản vá: **0/300 NaN**, MAE 17.979 (fp32: 17.978), lệch fp32 trung bình 0.017, tối đa 0.29 mỗi ảnh; 0.37 s so với 1.03 s mỗi ảnh (**nhanh 2.8×**), VRAM đỉnh 8.0 GB. Xem thẻ E4 ở mục 8.4.
 
 #### A2 — Prompt template / ensemble (notebook 02, 03/12/2026)
 
@@ -230,6 +230,7 @@ Nhận xét:
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
+- **05/12/2026** — Chạy lại notebook 01 trên Kaggle T4 (có bản vá fp16 (e)). fp32 khớp lần chạy 03/12 (lệch 0.0 mọi CSV, MAE test 11.57). fp16 có vá: 0/300 NaN, MAE 17.979 (fp32 17.978), nhanh 2.8×. Đã push notebook A4 (đang chạy).
 - **04/12/2026** — Cập nhật 3 notebook trong `notebooks/`: ô 4 của 01, 02 đồng bộ với 00 (có bản vá fp16 (e), đọc/ghi UTF-8); thêm ô "Kết quả" dưới tiêu đề; bỏ các hướng dẫn kiểu debug. Logic fp32 không đổi.
 - **04/12/2026** — Quyết định không làm notebook tổng hợp (adaptive zoom và T2 đều không có ý nghĩa thống kê). Thứ tự còn lại: A4 → D1 → D4 → D2/D3.
 - **03/12/2026** — Sửa lỗi NaN fp16: nguyên nhân là `q @ kᵀ` tràn fp16 trong `Attention` của `models/decoder.py` (không phải U-Net). Thêm bản vá (e) vào ô 4 notebook 00. Kiểm chứng local trên 300 ảnh val: NaN 179 → 0, MAE 17.977 (fp32: 17.979); fp32 không đổi.
@@ -290,7 +291,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E1 | 03/12 | A1: stride chồng lấn 256 / 192 | Đóng góp −0.006 | ❌ không hiệu quả | `notebooks/01_A1_A3_stride_tta.ipynb` → `kaggle_outputs/01_A1_A3/` |
 | E2 | 03/12 | A3: TTA lật ngang | Chỉ đo trên val: −0.12 | ❌ lợi rất nhỏ, tốn 2× | như E1 |
 | E3 | 03/12 | A3: adaptive zoom ×2 khi `pred0 > 200` (+ stride 192) | 11.57 (p = 0.13) | ⚠️ val tốt, test không chuyển được | như E1 |
-| E4 | 03/12 | A3: fp16 (autocast) + sửa NaN | Chỉ đo 300 ảnh val: nhanh 2.6×; NaN 179 → 0 sau bản vá, MAE 17.977 so với 17.979 (fp32) | ✅ sửa xong; tốc độ trên T4 chưa đo lại | như E1; kiểm chứng local (RTX 4050) |
+| E4 | 03/12 | A3: fp16 (autocast) + sửa NaN | Chỉ đo 300 ảnh val: NaN 179 → 0 sau bản vá; trên T4 MAE 17.979 so với 17.978 (fp32), nhanh 2.8× | ✅ sửa xong, đã kiểm trên T4 (05/12) | như E1; kiểm chứng local (RTX 4050) và Kaggle T4 |
 | E5 | 03/12 | A2: prompt template / ensemble | T2: 11.36 (p = 0.09); FSC-147-S tệ hơn có ý nghĩa | ❌ đánh đổi ảnh thưa – ảnh đông | `notebooks/02_A2_prompt_ensemble.ipynb` → `kaggle_outputs/02_A2/` |
 
 ### 8.4 Thẻ thí nghiệm
@@ -368,9 +369,11 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
   | fp16 không vá | 179 (trùng 100% các ảnh NaN trên Kaggle) | 39.163 |
   | **fp16 có vá** | **0** | **17.977** |
   | fp32 có vá (30 ảnh) | 0 | lệch fp32 gốc **0.0**, baseline giữ nguyên |
+  | **fp16 có vá, Kaggle T4** (chạy lại notebook 01, 05/12) | **0** | **17.979** (fp32: 17.978) |
 
   fp16 có vá lệch fp32 trung bình 0.016, tối đa 0.36 mỗi ảnh. Trên các ảnh từng NaN, lệch tối đa 0.22.
-- **Tốc độ:** chưa đo lại trên T4. Trên RTX 4050 6 GB, fp16 *chậm hơn* fp32 (6.5 s so với 0.57 s mỗi ảnh) vì autocast giữ thêm bản trọng số fp16, VRAM đỉnh 6.6 GB vượt 6 GB nên tràn sang RAM. Đây là giới hạn của máy local, không phải của bản vá. Số 2.6× ở trên đo trên T4 16 GB.
+- **Tốc độ (Kaggle T4, 05/12, có vá):** trung vị 0.369 s/ảnh so với 1.033 s (fp32), **nhanh 2.8×**; VRAM đỉnh 8.0 GB. Lệch fp32 trung bình 0.017, tối đa 0.29 mỗi ảnh. Các lượt fp32 khác của notebook 01 khớp lần chạy 03/12 (lệch 0.0 mọi CSV), cấu hình chọn và MAE test 11.57 giữ nguyên. Nguồn: `kaggle_outputs/01_A1_A3/fp16_check.json`.
+- **Máy local:** trên RTX 4050 6 GB, fp16 *chậm hơn* fp32 (6.5 s so với 0.57 s mỗi ảnh) vì autocast giữ thêm bản trọng số fp16, VRAM đỉnh 6.6 GB vượt 6 GB nên tràn sang RAM. Đây là giới hạn của máy local, không phải của bản vá. Số 2.6× (bản không vá, 03/12) và 2.8× (bản có vá, 05/12) đều đo trên T4 16 GB.
 - **Hình gợi ý:** bảng số ảnh NaN theo class, từ `kaggle_outputs/01_A1_A3/val_fp16.csv`; sơ đồ luồng tính attention đánh dấu điểm tràn số.
 
 #### E5 — A2: Prompt template và prompt ensemble
