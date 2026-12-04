@@ -22,10 +22,10 @@ Ký hiệu: ✅ đã có · 🕓 dự kiến, chưa tạo
 T2ICount_project/
 ├── README.md                          ✅ file này: cấu trúc + tiến độ
 ├── 00_setup_reproduce_baseline.ipynb  ✅ cài đặt, tải dữ liệu, tái lập baseline
-├── notebooks/                         🕓 mỗi hướng cải tiến một notebook
-│   ├── 01_A1_A3_stride_tta.ipynb      ✅ A1 + A3 gộp (dùng chung code); hiện đặt ở thư mục gốc
-│   ├── 02_A2_prompt_ensemble.ipynb    ✅ hiện đặt ở thư mục gốc
-│   ├── 04_A4_text_sensitivity.ipynb   🕓
+├── 01_A1_A3_stride_tta.ipynb           ✅ A1 + A3
+├── 02_A2_prompt_ensemble.ipynb         ✅ A2
+├── 04_A4_text_sensitivity.ipynb        ✅ A4
+├── notebooks/                         🕓 notebook dự kiến
 │   └── 05_A5_fruit_crossdomain.ipynb  🕓
 ├── results/
 │   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
@@ -46,7 +46,7 @@ Quy ước:
 
 ## 2. Tiến độ
 
-Cập nhật lần cuối: **03/12/2026**
+Cập nhật lần cuối: **04/12/2026**
 
 Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc thất bại (ghi lý do)
 
@@ -60,7 +60,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A1 | Cửa sổ trượt chồng nhau | ✅ | Không hiệu quả: stride 192 chỉ −0.04 MAE val, −0.006 test, tốn 1.5× thời gian. Xem 5.3 |
 | A2 | Prompt engineering / prompt ensemble | ✅ | Chọn T2 "a photo of a number of {cls}": test −0.31 MAE (p = 0.09), nhưng FSC-147-S tệ hơn rõ (p < 0.01). Xem 5.3 |
 | A3 | Test-time augmentation, fp16 | ✅ | Adaptive zoom: val −1.43 MAE nhưng test chỉ −0.10 (p = 0.13). Lật ngang −0.12 val. fp16 nhanh 2.6× nhưng NaN 179/300 ảnh → **đã sửa** (bản vá (e) ô 4: 0 NaN, MAE như fp32; tốc độ trên T4 chưa đo lại) |
-| A4 | Đánh giá độ nhạy với text (class không có trong ảnh) | ⬜ | |
+| A4 | Đánh giá độ nhạy với prompt khi lớp mục tiêu vắng mặt | ✅ | 50 ảnh FSC-147 val. Prompt âm cho số đếm > 5 trên 22/50 ảnh (44%). Xem 5.3. |
 | A5 | Đánh giá chéo miền trên tập trái cây | ⬜ | |
 | B1 | Đóng băng U-Net, train lại HSCM + Counter | ⬜ | Tùy chọn, chỉ làm nếu còn thời gian |
 | D1 | Phân tích lỗi và trực quan hóa density map | ⬜ | |
@@ -68,7 +68,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | D3 | Slide | ⬜ | |
 | D4 | Demo Gradio | ⬜ | |
 
-**Việc tiếp theo:** A4, rồi notebook tổng hợp (đo lại tốc độ fp16 có vá trên T4 trong lần chạy đó).
+**Việc tiếp theo:** notebook tổng hợp và đo lại tốc độ fp16 sau bản vá trên T4.
 
 ---
 
@@ -217,6 +217,25 @@ Nhận xét:
 - **Thử dùng T2 có điều kiện** (chỉ khi `pred0 > τ`, phân tích offline, *không* dùng để chọn cấu hình): τ càng lớn thì càng ít hại FSC-147-S, nhưng phần lợi trên val/test cũng mất theo. Đánh đổi giữa ảnh thưa và ảnh đông, không có cấu hình nào thắng cả hai.
 - Kết luận: prompt template có ảnh hưởng thật tới số đếm (cả tốt lẫn xấu), nhưng không cải thiện được tổng thể. Đây là bằng chứng cho độ nhạy với text, liên quan trực tiếp tới A4.
 
+#### A4 — Độ nhạy với prompt khi lớp mục tiêu vắng mặt (04/12/2026)
+
+Lấy mẫu 50 ảnh FSC-147 val với seed 42, gồm 10 ảnh chạy thử và 40 ảnh bổ sung. Mỗi ảnh được suy luận với tên lớp mục tiêu và tên một lớp khác được xác nhận vắng mặt qua kiểm tra trực quan. Số đếm thật của lớp vắng mặt bằng 0.
+
+Cả hai lượt dùng checkpoint baseline, `stride=384`, `chunk=4` và fp32. Chênh lệch lớn nhất với CSV baseline khi dùng prompt đúng là 0.000049, phù hợp với sai số làm tròn của CSV.
+
+| Chỉ số với prompt chỉ lớp vắng mặt | Kết quả |
+|---|---:|
+| Dự đoán bằng 0 | 15/50 (30%) |
+| Dự đoán > 1 | 29/50 (58%) |
+| Dự đoán > 5 | 22/50 (44%) |
+| Trung vị | 3.01 |
+| Trung bình | 43.76 |
+| Phân vị 90 | 116.82 |
+
+Ảnh `3436` có 443 chấm bi. Prompt `polka dots` cho 441.38, còn `peaches` cho 505.49 dù ảnh không có quả đào. Trên riêng 40 ảnh bổ sung, 19 ảnh (47.5%) có số đếm > 5 với prompt chỉ lớp vắng mặt.
+
+Các tỷ lệ mô tả tập con 50 ảnh val với một prompt chỉ lớp vắng mặt cho mỗi ảnh. Chạy [notebook A4](04_A4_text_sensitivity.ipynb) để xuất `per_image.csv` và `summary.json` vào `/kaggle/working/results/A4/`. Lưu bản tải về trong `kaggle_outputs/04_A4/` theo quy ước của repo.
+
 ### Những điểm code gốc khác paper (cần nêu trong báo cáo)
 
 - Paper ghi trích đặc trưng ở timestep **t = 1**, còn code dùng **t = 0** và không thêm nhiễu (`models/reg_model.py`). Vì vậy suy luận hoàn toàn tất định.
@@ -230,6 +249,7 @@ Nhận xét:
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
+- **04/12/2026** — Hoàn thành A4 trên 50 ảnh FSC-147 val. Prompt đúng khớp baseline trong sai số làm tròn. Prompt chỉ lớp vắng mặt cho số đếm > 5 trên 22/50 ảnh.
 - **03/12/2026** — Sửa lỗi NaN fp16: nguyên nhân là `q @ kᵀ` tràn fp16 trong `Attention` của `models/decoder.py` (không phải U-Net). Thêm bản vá (e) vào ô 4 notebook 00. Kiểm chứng local trên 300 ảnh val: NaN 179 → 0, MAE 17.977 (fp32: 17.979); fp32 không đổi.
 - **03/12/2026** — Thêm mục 8 (lịch sử phương pháp, nguồn cho báo cáo và slide).
 - **03/12/2026** — Chạy notebook 02 (A2). T2 "a photo of a number of {cls}": test −0.31 MAE (p = 0.09), FSC-147-S tệ hơn có ý nghĩa (p < 0.01). Output local ở `kaggle_outputs/02_A2/`.
@@ -290,6 +310,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E3 | 03/12 | A3: adaptive zoom ×2 khi `pred0 > 200` (+ stride 192) | 11.57 (p = 0.13) | ⚠️ val tốt, test không chuyển được | như E1 |
 | E4 | 03/12 | A3: fp16 (autocast) + sửa NaN | Chỉ đo 300 ảnh val: nhanh 2.6×; NaN 179 → 0 sau bản vá, MAE 17.977 so với 17.979 (fp32) | ✅ sửa xong; tốc độ trên T4 chưa đo lại | như E1; kiểm chứng local (RTX 4050) |
 | E5 | 03/12 | A2: prompt template / ensemble | T2: 11.36 (p = 0.09); FSC-147-S tệ hơn có ý nghĩa | ❌ đánh đổi ảnh thưa – ảnh đông | `02_A2_prompt_ensemble.ipynb` → `kaggle_outputs/02_A2/` |
+| E6 | 04/12 | A4: prompt chỉ lớp vắng mặt | Đo trên val: 22/50 ảnh có số đếm > 5 | ✅ hoàn thành đánh giá độ nhạy | `04_A4_text_sensitivity.ipynb` → `kaggle_outputs/04_A4/` |
 
 ### 8.4 Thẻ thí nghiệm
 
@@ -391,6 +412,12 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
   - Bar MAE val của 9 ứng viên, từ `kaggle_outputs/02_A2/val_candidates.csv`.
   - Heatmap MAE theo class × template, từ `val_per_class.csv`.
   - Ví dụ phones `6894` với T0 và T2, từ `final_fsc147s_v1.csv` join baseline.
+
+#### E6 — A4: Đếm với prompt chỉ lớp vắng mặt
+
+- **Câu hỏi:** T2ICount có trả về số đếm gần 0 khi prompt chỉ một lớp vắng mặt trong ảnh không?
+- **Thiết kế:** Giữ nguyên ảnh và cấu hình suy luận, chỉ đổi tên lớp trong prompt. Chọn một lớp vắng mặt cho mỗi ảnh qua kiểm tra trực quan.
+- **Kết quả:** 22/50 ảnh có số đếm > 5 với prompt chỉ lớp vắng mặt. Xem mục 5.3 để biết phân bố và ví dụ.
 
 ### 8.5 Giao thức đánh giá chung (dùng cho phần Phương pháp của báo cáo)
 
