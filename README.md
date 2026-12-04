@@ -68,7 +68,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | D3 | Slide | ⬜ | |
 | D4 | Demo Gradio | ⬜ | |
 
-**Việc tiếp theo:** A4, rồi notebook tổng hợp (đo lại tốc độ fp16 có vá trên T4 trong lần chạy đó).
+**Việc tiếp theo:** A4 → D1 (hình density map) → D4 (demo, đo lại tốc độ fp16 có vá trên T4) → D2/D3. **Không làm notebook tổng hợp:** adaptive zoom (test p = 0.13) và template T2 (test p = 0.09, FSC-147-S tệ hơn có ý nghĩa) đều không có ý nghĩa thống kê, nên ghép lại khó ra kết quả mới mà vẫn tốn khoảng 3 giờ GPU.
 
 ---
 
@@ -230,6 +230,7 @@ Nhận xét:
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
+- **04/12/2026** — Quyết định không làm notebook tổng hợp (adaptive zoom và T2 đều không có ý nghĩa thống kê). Thứ tự còn lại: A4 → D1 → D4 → D2/D3.
 - **03/12/2026** — Sửa lỗi NaN fp16: nguyên nhân là `q @ kᵀ` tràn fp16 trong `Attention` của `models/decoder.py` (không phải U-Net). Thêm bản vá (e) vào ô 4 notebook 00. Kiểm chứng local trên 300 ảnh val: NaN 179 → 0, MAE 17.977 (fp32: 17.979); fp32 không đổi.
 - **03/12/2026** — Thêm mục 8 (lịch sử phương pháp, nguồn cho báo cáo và slide).
 - **03/12/2026** — Chạy notebook 02 (A2). T2 "a photo of a number of {cls}": test −0.31 MAE (p = 0.09), FSC-147-S tệ hơn có ý nghĩa (p < 0.01). Output local ở `kaggle_outputs/02_A2/`.
