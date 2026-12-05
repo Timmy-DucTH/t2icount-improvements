@@ -26,16 +26,23 @@ T2ICount_project/
 │   ├── 01_A1_A3_stride_tta.ipynb      ✅ A1 + A3 gộp (dùng chung code)
 │   ├── 02_A2_prompt_ensemble.ipynb    ✅
 │   ├── 04_A4_text_sensitivity.ipynb   ✅
-│   └── 05_A5_fruit_crossdomain.ipynb  🕓
+│   ├── 05_E7_signal_gating.ipynb      🔄 A14/E7: lọc density bằng sim / attention của model (sinh từ scripts/t2i_eval.py)
+│   └── 06_A11_A12_robustness_timestep.ipynb 🔄 A12 độ bền với nhiễu ảnh + A11 timestep t = 1
 ├── results/
 │   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
 ├── kaggle_outputs/                    ✅ KHÔNG commit (.gitignore): output tải từ Kaggle của các hướng cải tiến
 │   ├── 01_A1_A3/                      ✅ output notebook 01 + file log
 │   ├── 02_A2/                         ✅ output notebook 02 + file log
-│   └── 04_A4/                         ✅ output notebook 04 + `*_clean.csv`, `a4_q4_orig.csv` từ `scripts/a4_clean.py`
+│   ├── 04_A4/                         ✅ output notebook 04 + `*_clean.csv`, `a4_q4_orig.csv` (a4_clean.py), `a9_*.csv` (a9_semantic_distance.py)
+│   ├── 05_E7/, 06_A11_A12/            🔄 output notebook 05, 06
+│   └── a10_calibration.csv            ✅ từ scripts/a10_calibration.py
 ├── scripts/                           ✅ code chạy local
-│   ├── t2i_eval.py                    ✅ bản sao ô 7 notebook 02 (module suy luận)
+│   ├── t2i_eval.py                    ✅ module suy luận (= ô 7 notebook 02 + predict_maps, set_timestep); ô t2i_eval.py của notebook 05/06 sinh từ file này
 │   ├── a4_clean.py                    ✅ A4: lọc cặp class đồng nghĩa, tính lại chỉ số + câu hỏi 4
+│   ├── a6_prompt_disagreement.py      ✅ A6: độ bất đồng giữa template làm điểm bất định (risk–coverage)
+│   ├── a9_semantic_distance.py        ✅ A9: tỉ lệ đếm prompt sai theo cosine của cặp class
+│   ├── a10_calibration.py             ✅ A10: hiệu chỉnh số đếm hậu kỳ (scale / isotonic)
+│   ├── e7_pilot.py                    ✅ E7 pilot local: sim / attn có phân biệt prompt đúng–sai không
 │   ├── d1_csv_figures.py              ✅ D1: hình từ CSV (không cần GPU)
 │   └── d1_density_maps.py             ✅ D1: density map (GPU local, đối chiếu số đếm với Kaggle)
 ├── demo/
@@ -70,13 +77,19 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A3 | Test-time augmentation, fp16 | ✅ | Adaptive zoom: val −1.43 MAE nhưng test chỉ −0.10 (p = 0.13). Lật ngang −0.12 val. fp16 nhanh 2.6× nhưng NaN 179/300 ảnh → **đã sửa** (bản vá (e) ô 4). Chạy lại trên T4 (05/12): 0 NaN, MAE 17.979 so với 17.978 (fp32), nhanh 2.8× |
 | A4 | Đánh giá độ nhạy với text (class không có trong ảnh) | ✅ | Thẻ E6. Near đếm như prompt đúng, far bị loại (test p = 9e-136); FSC-147-S: prompt sai gần như không giảm số đếm. Đã lọc 3 cặp đồng nghĩa ở S-v1. Xem 5.3 |
 | A5 | Đánh giá chéo miền trên tập trái cây | ⬜ | |
+| A6 | Độ bất đồng giữa các template làm điểm bất định | ✅ | Thẻ E8. Phân tích: Spearman(bất đồng, lỗi tương đối) 0.60 val / 0.46 test; bỏ 20% ảnh bất định nhất: lỗi tương đối test 0.198 → 0.091. Không bắt được lỗi mà mọi template cùng mắc (markers `1123`) |
+| A9 | Độ nhạy text theo khoảng cách ngữ nghĩa | ✅ | Mở rộng E6. Test: tỉ lệ trung vị vượt 0.5 tại cosine ≈ 0.19 (CI 95% 0.18–0.22); S-v1 không có ngưỡng (≈ 1 ở mọi mức) |
+| A10 | Hiệu chỉnh số đếm hậu kỳ (khớp trên val) | ❌ | Scale khi pred > τ: hệ số tối ưu trên val luôn 1.00; isotonic: test 11.67 → 13.65 (tệ hơn, p ≈ 0). Bias theo GT, không theo pred |
+| A11 | Timestep t = 1 (paper) so với t = 0 (code) | 🔄 | Notebook 06 đang chạy (val + test, có / không nhiễu) |
+| A12 | Độ bền với nhiễu ảnh (blur, JPEG, sáng/tối, thu nhỏ, nhiễu) | 🔄 | Notebook 06 đang chạy (300 ảnh test) |
+| A14 | Lọc density bằng sim map / cross-attention của model (E7) | 🔄 | Pilot local đạt (AUROC `sim_max` 0.94 val / 0.71 S-v1); notebook 05 đang chạy |
 | B1 | Đóng băng U-Net, train lại HSCM + Counter | ⬜ | Tùy chọn, chỉ làm nếu còn thời gian |
 | D1 | Phân tích lỗi và trực quan hóa density map | ✅ | 13 hình ở `docs/figures/` cho E0–E6 (`scripts/d1_csv_figures.py`, `scripts/d1_density_maps.py`) |
 | D2 | Báo cáo | ⬜ | |
 | D3 | Slide | ⬜ | |
 | D4 | Demo Gradio | ✅ | `demo/app.py`, chạy local. Kiểm tra qua API: phones `6894` ra 1.4 / 164.8 / 65.7 (T0 / T2 / stride 192), khớp Kaggle. fp32 0.62 s/ảnh trên RTX 4050; fp16 tự tắt khi GPU < 8 GB |
 
-**Việc tiếp theo:** D2 (báo cáo) / D3 (slide) từ mục 8. **Không làm notebook tổng hợp:** adaptive zoom (test p = 0.13) và template T2 (test p = 0.09, FSC-147-S tệ hơn có ý nghĩa) đều không có ý nghĩa thống kê, nên ghép lại khó ra kết quả mới mà vẫn tốn khoảng 3 giờ GPU.
+**Việc tiếp theo:** tải output notebook 05 (E7) và 06 (A11, A12), cập nhật 5.3 và mục 8; rồi D2 (báo cáo) / D3 (slide). Bỏ (05/12): A7, A8 (cần chạy lại zoom trên test, E3 đã cho thấy không chuyển được), A13 (trùng E1), A15 CARPK (cần tải dataset ngoài). **Không làm notebook tổng hợp:** adaptive zoom (test p = 0.13) và template T2 (test p = 0.09, FSC-147-S tệ hơn có ý nghĩa) đều không có ý nghĩa thống kê, nên ghép lại khó ra kết quả mới mà vẫn tốn khoảng 3 giờ GPU.
 
 ---
 
@@ -89,6 +102,12 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A3 | Test-time augmentation (lật ảnh, nhiều tỉ lệ) và chạy fp16 | Lúc train có rescale ngẫu nhiên trong [1, 2]; code gốc chạy fp32 | Chỉ suy luận |
 | A4 | Nhập prompt cho class không có trong ảnh, kỳ vọng mô hình đếm ra khoảng 0 | Mở rộng ý tưởng của FSC-147-S | Chỉ suy luận |
 | A5 | Đánh giá trên tập trái cây (số bbox YOLO dùng làm số lượng ground-truth) | Paper nêu hướng tương lai là dataset đa dạng hơn | Chỉ suy luận |
+| A6 | Độ bất đồng giữa các prompt template làm điểm bất định (risk–coverage) | E5: template đổi số đếm rất khác nhau tùy ảnh | Không cần GPU (CSV của E5) |
+| A9 | Tỉ lệ đếm prompt sai theo cosine của cặp class | Mở rộng E6 | Không cần GPU (CSV của E6) |
+| A10 | Hiệu chỉnh số đếm hậu kỳ (scale khi pred > τ, isotonic) khớp trên val | Ảnh đông bị đếm thiếu có hệ thống (5.2) | Không cần GPU |
+| A11 | Timestep t = 1 (như paper) thay vì t = 0 (như code) | Điểm khác paper – code (5.3) | Chỉ suy luận |
+| A12 | Độ bền với nhiễu ảnh | Thông điệp "mô hình giòn" (8.2) | Chỉ suy luận |
+| A14 | Gate density map bằng sim map (decoder) / cross-attention (UNet) của chính model | E6: decoder đếm vật nổi bật bất kể prompt; hai bản đồ này có sẵn nhưng code đánh giá bỏ qua | Chỉ suy luận, 1 lượt như baseline |
 | B1 | Lưu sẵn đặc trưng của U-Net đã đóng băng, train lại HSCM + Counter | Thích nghi miền; thử lại siêu tham số của loss | Train nhẹ |
 | C | Thay backbone (SD 2.1/SDXL), train lại toàn bộ | Paper train 400 epoch trên RTX A6000 | Chỉ ghi ở mục hướng phát triển |
 
@@ -271,6 +290,53 @@ Nhận xét:
 - **Q4:** trên ảnh ít vật thể, prompt sai gần như không làm giảm số đếm (tỉ lệ ≈ 1, kể cả far 0.84), mean pred_sai (14–24) còn **cao hơn** prompt đúng (≈ 9). Số đếm sai theo vật chiếm ưu thế trong ảnh (cà chua ở `81`: 499 khi hỏi "eggs"), tương quan yếu–vừa. ⇒ Giải thích phần lớn lỗi đếm thừa ở FSC-147-S (mục 5.2) và vì sao prompt T2 hại FSC-147-S.
 - **Hạn chế:** FSC-147 chỉ gán một class mỗi ảnh nên class "sai" đôi khi có thật trong ảnh; pool class có đồng nghĩa (đã lọc 3 cặp, có thể còn cặp bao hàm khác chưa phát hiện).
 
+#### A9 — Tỉ lệ đếm prompt sai theo khoảng cách ngữ nghĩa (05/12/2026, không cần GPU)
+
+`scripts/a9_semantic_distance.py`, từ `a4_long.csv` (T0, đã lọc cặp đồng nghĩa). Trục x = cosine `text_feat` của (class đúng, class sai), cột `sim` của A4. Bin rộng 0.05, bỏ bin < 15 cặp. Ngưỡng = cosine mà trung vị pred_sai/pred_đúng vượt 0.5 (nội suy), CI 95% bootstrap theo ảnh (1000 lần, seed 42). Output: `kaggle_outputs/04_A4/a9_ratio_by_sim.csv`, `a9_threshold.csv`.
+
+| Tập | Cặp dùng | n cặp | Ngưỡng cosine (tỉ lệ = 0.5) | CI 95% |
+|---|---|---|---|---|
+| test | near + random + far | 3570 | **0.195** | 0.18–0.22 |
+| test | chỉ random | 1190 | 0.184 | 0.17–0.21 |
+| S-v1 | near + random + far | 512 | không ổn định (23% mẫu bootstrap không cắt 0.5) | — |
+
+- Test: cosine ≤ 0.15 → tỉ lệ trung vị ≤ 0.01 (bị loại); cosine ≥ 0.25 → 0.97–1.02 (đếm như prompt đúng). Chuyển trạng thái **rất hẹp, quanh 0.2**. Chỉ dùng lượt random cho cùng ngưỡng (0.18), nên không phải do far lặp lại vài class.
+- S-v1: tỉ lệ ≈ 0.9–1.1 ở mọi bin từ 0.15 trở lên: ảnh có vật chiếm ưu thế thì khoảng cách ngữ nghĩa gần như không còn tác dụng.
+
+#### A10 — Hiệu chỉnh số đếm hậu kỳ (05/12/2026, không cần GPU) ❌
+
+`scripts/a10_calibration.py`, khớp trên val baseline, áp lên test baseline. Output: `kaggle_outputs/a10_calibration.csv`.
+
+| Cách | Tham số chọn trên val | MAE val | MAE test | RMSE test | p (Wilcoxon, test) |
+|---|---|---|---|---|---|
+| baseline | — | 13.80 | 11.67 | 97.63 | — |
+| nhân a khi pred > τ (τ ∈ {50, 100, 200, 300, 500}, a ∈ [1.00, 1.60]) | a = 1.00 với mọi τ | 13.80 | 11.67 | 97.63 | — |
+| isotonic log1p(pred) → log1p(GT) | — | 13.77 | **13.65** | 96.61 | ≈ 0 (tệ hơn) |
+
+Nhận xét: đếm thiếu ở ảnh đông là bias **theo GT**, không theo pred: nhóm pred lớn trên val gồm cả ảnh đếm thiếu lẫn ảnh đếm thừa, nên không có hệ số chung. Isotonic kéo dự đoán về trung bình có điều kiện, làm hại ảnh ít vật (MAE test tăng 2 điểm). Củng cố bài học E3: không có tín hiệu nào chỉ từ `pred0` sửa được ảnh đông.
+
+#### A6 — Độ bất đồng giữa template làm điểm bất định (05/12/2026, không cần GPU, phân tích)
+
+`scripts/a6_prompt_disagreement.py`. Điểm bất định u (thang log1p, chuẩn hóa theo cỡ số đếm): val `u5` = std của log1p(pred) qua T0–T4; test chỉ có T0 (baseline) và T2 (final notebook 02) nên `u2` = |log1p T0 − log1p T2|. Đường risk–coverage: giữ x% ảnh có u nhỏ nhất, đo lỗi của baseline T0 trên phần giữ lại. Đối chứng "pred0 lớn" (bỏ ảnh có số đếm lớn trước) để tách hiệu ứng thang đo. AURC = diện tích trung bình dưới đường (nhỏ hơn = tốt). Output: `kaggle_outputs/02_A2/a6_aurc.csv`.
+
+| Tập | Lỗi | Điểm | AURC | Lỗi ở độ phủ 80% | Lỗi 100% | Spearman(u, lỗi) |
+|---|---|---|---|---|---|---|
+| val | tương đối | u5 (T0–T4) | **0.067** | 0.092 | 0.201 | 0.60 |
+| val | tương đối | pred0 lớn | 0.161 | 0.161 | 0.201 | — |
+| val | tương đối | oracle | 0.034 | 0.054 | 0.201 | — |
+| test | tương đối | u2 (T0–T2) | **0.075** | 0.091 | 0.198 | 0.46 |
+| test | tương đối | pred0 lớn | 0.115 | 0.126 | 0.198 | — |
+| test | MAE | u2 | 7.68 | 8.98 | 11.67 | 0.42 |
+| test | MAE | pred0 lớn | **3.88** | 4.44 | 11.67 | — |
+
+(lỗi tương đối = |pred − GT| / max(GT, 1); ngẫu nhiên ≈ lỗi 100% ở mọi độ phủ.)
+
+Nhận xét:
+- Với **lỗi tương đối**, độ bất đồng giữa template tốt hơn rõ việc chỉ nhìn cỡ số đếm, ở cả val và test (chỉ 2 template). Bỏ 20% ảnh bất định nhất: lỗi tương đối test 0.198 → 0.091.
+- Với **MAE tuyệt đối**, bỏ ảnh đông trước thắng, vì MAE do vài ảnh đông chi phối.
+- **Điểm mù:** markers `1123` (GT 3701, pred 526, T2 524) có u gần 0: lỗi mà mọi template cùng mắc thì độ bất đồng không bắt được (bước nhảy ở độ phủ ~30% trên hình MAE test).
+- Đây là phân tích độ tin cậy, không phải cải tiến MAE (không chọn ngưỡng, không đổi dự đoán).
+
 ### Những điểm code gốc khác paper (cần nêu trong báo cáo)
 
 - Paper ghi trích đặc trưng ở timestep **t = 1**, còn code dùng **t = 0** và không thêm nhiễu (`models/reg_model.py`). Vì vậy suy luận hoàn toàn tất định.
@@ -284,6 +350,7 @@ Nhận xét:
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
+- **05/12/2026** — A6, A9, A10 (không cần GPU): A9 ngưỡng cosine 0.19 trên test; A6 bỏ 20% ảnh bất định nhất → lỗi tương đối 0.198 → 0.091; A10 thất bại (isotonic test 13.65). Pilot E7 local (293 ảnh): `sim_max` AUROC 0.94 val / 0.71 S-v1, gate pixel theo sim hại val, theo attn ≈ 0.2 hơi lợi. Push notebook 05 (E7) và 06 (A11 + A12), smoke test local trước khi push. Thêm `predict_maps`, `set_timestep` vào `scripts/t2i_eval.py` (t = 0 vẫn khớp baseline). Giải nén toàn bộ ảnh FSC-147 vào cache local.
 - **05/12/2026** — Chạy notebook 04 (A4) trên Kaggle T4. Prompt đúng khớp baseline (lệch 0.0). Phát hiện pool class S-v1 có đồng nghĩa (people ↔ folks…) → lọc 73 ảnh near bằng `scripts/a4_clean.py`. Test: near tỉ lệ 1.00, far 0.006, p = 9e-136. Thêm 2 hình E6.
 - **05/12/2026** — D4: demo Gradio `demo/app.py` (gradio 5.50). Ảnh upload được đưa về cao 384 như FSC-147. Đo trên RTX 4050 6 GB: fp32 0.62 s/ảnh; fp16 6 s/ảnh (VRAM 6.8 GB tràn sang RAM) và làm các lượt fp32 sau chậm tới 5.8 s, kể cả khi đã `empty_cache` → app tắt fp16 khi GPU < 8 GB.
 - **05/12/2026** — D1: 11 hình ở `docs/figures/`. Density map chạy local (RTX 4050, fp32, `chunk=1`), 12 lượt khớp Kaggle (lệch ≤ 0.28). Phát hiện: phones `6894` bị đếm quân cờ vây (stride 192, T2); legos `7171` đếm chấm trên tấm đế; zoom ×2 làm model ngừng đếm táo ở `2219`.
@@ -351,7 +418,12 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E3 | 03/12 | A3: adaptive zoom ×2 khi `pred0 > 200` (+ stride 192) | 11.57 (p = 0.13) | ⚠️ val tốt, test không chuyển được | như E1 |
 | E4 | 03/12 | A3: fp16 (autocast) + sửa NaN | Chỉ đo 300 ảnh val: NaN 179 → 0 sau bản vá; trên T4 MAE 17.979 so với 17.978 (fp32), nhanh 2.8× | ✅ sửa xong, đã kiểm trên T4 (05/12) | như E1; kiểm chứng local (RTX 4050) và Kaggle T4 |
 | E5 | 03/12 | A2: prompt template / ensemble | T2: 11.36 (p = 0.09); FSC-147-S tệ hơn có ý nghĩa | ❌ đánh đổi ảnh thưa – ảnh đông | `notebooks/02_A2_prompt_ensemble.ipynb` → `kaggle_outputs/02_A2/` |
-| E6 | 04–05/12 | A4: prompt sai class (near / random / far) | Phân tích, không có MAE. Near đếm như prompt đúng (tỉ lệ 1.00), far bị loại (0.006), p = 9e-136; FSC-147-S: prompt sai gần như không giảm số đếm | 🔍 mô hình không phân biệt class gần nghĩa; ảnh ít vật thì đếm vật nổi bật | `notebooks/04_A4_text_sensitivity.ipynb` → `kaggle_outputs/04_A4/` + `scripts/a4_clean.py` |
+| E6 | 04–05/12 | A4: prompt sai class (near / random / far) | Phân tích, không có MAE. Near đếm như prompt đúng (tỉ lệ 1.00), far bị loại (0.006), p = 9e-136; FSC-147-S: prompt sai gần như không giảm số đếm | 🔍 mô hình không phân biệt class gần nghĩa; ảnh ít vật thì đếm vật nổi bật | `notebooks/04_A4_text_sensitivity.ipynb` → `kaggle_outputs/04_A4/` + `scripts/a4_clean.py`, `scripts/a9_semantic_distance.py` (A9) |
+| E7 | 05/12 | A14: gate density bằng sim map / cross-attention của model | 🔄 đang chạy | | `notebooks/05_E7_signal_gating.ipynb` → `kaggle_outputs/05_E7/`; pilot `scripts/e7_pilot.py` |
+| E8 | 05/12 | A6: độ bất đồng giữa template làm điểm bất định | Phân tích, không đổi MAE. Bỏ 20% ảnh bất định nhất: lỗi tương đối 0.198 → 0.091 | 🔍 bắt được lỗi do prompt, không bắt được lỗi mọi template cùng mắc | `scripts/a6_prompt_disagreement.py` (CSV của E5) |
+| E9 | 05/12 | A10: hiệu chỉnh số đếm hậu kỳ (scale / isotonic) | Scale: a = 1.00 (không đổi); isotonic 13.65 (tệ hơn) | ❌ bias theo GT, không theo pred | `scripts/a10_calibration.py` |
+| E10 | 05/12 | A11: timestep t = 1 | 🔄 đang chạy | | `notebooks/06_A11_A12_robustness_timestep.ipynb` → `kaggle_outputs/06_A11_A12/` |
+| E11 | 05/12 | A12: độ bền với nhiễu ảnh | 🔄 đang chạy | | như E10 |
 
 ### 8.4 Thẻ thí nghiệm
 
@@ -407,6 +479,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
   1. Bias của ảnh GT 200–500 ngược chiều: val đếm thiếu (−57), test đếm thừa (+15). Zoom làm tăng số đếm nên giúp val, hại test.
   2. Hiệu quả dao động mạnh theo ảnh. Tốt lên: sheep `7639` 271 → 55 (GT 20), sunglasses `2009` 375 → 249 (GT 198). Tệ đi: apples `2219` 386 → 19 (GT 356), markers `6658` 456 → 801 (GT 361).
   3. Chọn τ trong 44 cấu hình gây overfit val.
+- **Thử thêm (E9, A10):** hiệu chỉnh số đếm hậu kỳ khớp trên val (nhân hệ số khi pred > τ, isotonic) cũng thất bại: hệ số tối ưu luôn 1.00, isotonic làm test tệ đi (11.67 → 13.65). Cùng nguyên nhân: bias theo GT chứ không theo pred.
 - **Bài học:** độ phân giải đầu vào ảnh hưởng mạnh tới số đếm, nhưng không theo một chiều cố định. Muốn dùng zoom cần một tín hiệu tốt hơn `pred0` để quyết định khi nào phóng to (ví dụ độ tin cậy, kích thước vật thể ước lượng).
 - **Hình đã có:** `docs/figures/e3_tau_curve.png` (MAE val theo τ), `docs/figures/e3_control_sparse.png` (đối chứng ảnh thưa), `docs/figures/e3_zoom_examples.png` (density map). Quan sát từ hình: sheep `7639` baseline đếm cả **bụi cây** (271), zoom giảm còn 55; apples `2219` khi zoom ×2 model gần như **ngừng đếm táo** (mỗi quả quá to so với cỡ quen lúc train) và chỉ còn vệt ở dòng chữ watermark.
 - **Hình gợi ý:**
@@ -474,7 +547,17 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
   - T2 làm đếm ảo nặng hơn T0 ở cả hai tập (p = 3e-15 / 2e-6).
   - S-v1: số đếm sai tương quan với số vật của class FSC-147 gốc (ρ 0.14–0.28), không với GT của S-v1 (≈ 0).
 - **Bài học:** text chỉ định hướng ở mức "loại vật thể thô". Khi ảnh có một loại vật chiếm ưu thế, mô hình đếm nó bất kể prompt nói gì, trừ khi prompt rất xa nghĩa. Đây là nguyên nhân chung của đếm thừa ở FSC-147-S, của phones `6894` (đếm quân cờ) và của legos `7171` (đếm chấm trên tấm đế). Hướng sửa cần train: thêm mẫu âm (prompt sai → density 0) khi huấn luyện.
-- **Hình đã có:** `docs/figures/e6_neg_types.png` (tỉ lệ trung vị theo loại class sai, test và S-v1), `docs/figures/e6_wrong_prompt.png` (density map: táo `6281` với apples / strawberries / stamps; ảnh `81` với people / eggs: model đếm cà chua).
+- **Mở rộng A9 (khoảng cách ngữ nghĩa):** trên test, tỉ lệ trung vị pred_sai/pred_đúng chuyển từ ≈ 0 sang ≈ 1 trong khoảng cosine 0.15–0.25; vượt 0.5 tại **cosine ≈ 0.19** (CI 95% 0.18–0.22, chỉ dùng random: 0.18). Trên S-v1 không có ngưỡng: tỉ lệ ≈ 1 ở mọi mức cosine. ⇒ Có một "bán kính ngữ nghĩa" khá hẹp: class nào có embedding gần hơn mức đó đều bị đếm như class đúng.
+- **Hình đã có:** `docs/figures/e6_ratio_vs_sim.png` (A9: tỉ lệ theo cosine, test và S-v1), `docs/figures/e6_neg_types.png` (tỉ lệ trung vị theo loại class sai, test và S-v1), `docs/figures/e6_wrong_prompt.png` (density map: táo `6281` với apples / strawberries / stamps; ảnh `81` với people / eggs: model đếm cà chua).
+
+#### E8 — A6: Độ bất đồng giữa các template làm điểm bất định
+
+- **Động lực:** E5 cho thấy cùng một ảnh, các template cho số đếm rất khác nhau, nhất là ở ảnh model đếm nhầm vật. Câu hỏi: độ bất đồng này có dùng để *báo* ảnh đáng ngờ không (khi không có GT)?
+- **Phương pháp:** u = độ lệch số đếm giữa các template trên thang log1p (chuẩn hóa theo cỡ số đếm). Val: std qua T0–T4; test: |T0 − T2| (chỉ 2 template có sẵn). Đường risk–coverage (giữ x% ảnh có u nhỏ nhất) và AURC, so với ngẫu nhiên, oracle và "bỏ ảnh pred0 lớn trước". Không tốn GPU, dùng CSV của E5.
+- **Kết quả:** lỗi tương đối: AURC 0.067 (val) / 0.075 (test), so với 0.161 / 0.115 của "pred0 lớn" và ≈ 0.20 của ngẫu nhiên. Bỏ 20% ảnh bất định nhất: lỗi tương đối test 0.198 → 0.091. Với MAE tuyệt đối thì "bỏ ảnh đông trước" thắng (3.88 so với 7.68).
+- **Điểm mù:** markers `1123` (GT 3701, cả T0 và T2 ra ~525): lỗi hệ thống mà mọi template cùng mắc không làm tăng độ bất đồng.
+- **Bài học:** độ nhạy với prompt (điểm yếu ở E5) có thể dùng ngược lại làm tín hiệu tin cậy, rẻ (thêm 1 lượt suy luận) và không cần GT. Đây là phân tích, không phải cải tiến MAE.
+- **Hình đã có:** `docs/figures/e5_risk_coverage.png` (3 panel: val lỗi tương đối T0–T4, test MAE, test lỗi tương đối T0–T2).
 
 ### 8.5 Giao thức đánh giá chung (dùng cho phần Phương pháp của báo cáo)
 
@@ -502,7 +585,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 4. Tái lập: môi trường, vấn đề tương thích, kết quả (E0), khác biệt code – paper.
 5. Phân tích lỗi baseline (5.2).
 6. Các hướng cải tiến: mỗi hướng một tiểu mục theo thẻ E1–E5 (động lực → phương pháp → kết quả → phân tích).
-7. Phân tích độ nhạy với text (E6): thiết kế class sai near / random / far, kết quả, lỗi chọn cặp đồng nghĩa và cách xử lý.
+7. Phân tích độ nhạy với text (E6 + A9): thiết kế class sai near / random / far, kết quả, ngưỡng cosine ≈ 0.19, lỗi chọn cặp đồng nghĩa và cách xử lý. Độ bất đồng giữa template làm tín hiệu tin cậy (E8). Hiệu chỉnh hậu kỳ thất bại (E9).
 8. Giao thức đánh giá (8.5).
 9. Thảo luận: thông điệp chính (8.2 ý 7), hạn chế (overfit val, kích thước val nhỏ ở ảnh đông, chỉ suy luận, FSC-147 một class mỗi ảnh).
 10. Kết luận và hướng phát triển (B1, C, cơ chế chống đếm ảo).
@@ -519,7 +602,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 9. E5 prompt: mask template + bảng kết quả.
 10. E5: ví dụ "a number of" gây đếm ảo.
 11. E4 fp16: tràn số và bản vá.
-12. E6 prompt sai: near / far (`e6_neg_types.png`) + ví dụ táo / cà chua (`e6_wrong_prompt.png`).
+12. E6 prompt sai: near / far (`e6_neg_types.png`) + ví dụ táo / cà chua (`e6_wrong_prompt.png`) + ngưỡng cosine (`e6_ratio_vs_sim.png`); E8 risk–coverage (`e5_risk_coverage.png`).
 13. Bảng tổng kết test + p-value.
 14. Bài học và hướng phát triển.
 15. Demo.

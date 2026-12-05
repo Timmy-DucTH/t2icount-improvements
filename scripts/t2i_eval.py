@@ -1,5 +1,5 @@
-# Bản sao ô 7 (t2i_eval.py) của notebooks/02_A2_prompt_ensemble.ipynb, để chạy local (D1, D4).
-# Sửa ở notebook thì chép lại vào đây. Đặt T2I_REPO trỏ tới repo T2ICount đã vá.
+# Bản gốc của ô t2i_eval.py trong notebook 05/06 (= ô 7 notebook 02 + predict_maps, set_timestep); dùng local (D1, D4, E7).
+# Notebook 05/06 được sinh từ file này. Đặt T2I_REPO trỏ tới repo T2ICount đã vá.
 """
 t2i_eval.py — Đánh giá T2ICount (CVPR 2025) trên Kaggle.
 Mục đích: (1) tái lập baseline chính thức, (2) làm nền cho các hướng cải tiến
@@ -7,6 +7,7 @@ Mục đích: (1) tái lập baseline chính thức, (2) làm nền cho các hư
 simple_subset_test.py của repo cha15yq/T2ICount.
 Bản mở rộng ở notebook 01: thêm scale, flip, lọc tập con, fn tùy chọn.
 Notebook 02 thêm: make_mask_template, with_template (prompt template cho A2).
+Notebook 05/06 thêm: predict_maps (E7: sim/attn của model), set_timestep (A11: t = 1).
 """
 import os, sys, json, csv, time, random
 import numpy as np
@@ -154,6 +155,59 @@ def predict(model, img, prompt, mask, stride=CROP, chunk=4, amp=False, scale=1.0
     if flip:
         den = (den + _density(model, img.flip(3), prompt, mask, stride, chunk, amp).flip(3)) / 2
     return den.sum().item(), den, padded
+
+
+@torch.no_grad()
+def predict_maps(model, img, prompt, mask, stride=CROP, chunk=4, amp=False):
+    """Như predict (scale=1, không flip) nhưng trả thêm 2 bản đồ nội tại của model (E7):
+    sim  = cosine(text, ảnh) trong decoder (sim_x1, [-1, 1]);
+    attn = cross-attention token class trong UNet (fused_attn, min-max theo từng cửa sổ, [0, 1]).
+    Ba bản đồ cùng độ phân giải ảnh. Trả về (count, den, sim, attn, padded)."""
+    img, padded = _pad_to_crop(img)
+    m = mask.to(img.device).view(1, 77, 1, 1)
+    patches, nh, nw = extract_patches(img, patch_size=CROP, stride=stride)
+    dens, sims, attns = [], [], []
+    for s in range(0, patches.size(0), chunk):
+        p = patches[s:s + chunk]
+        n = p.size(0)
+        with torch.autocast("cuda", dtype=torch.float16, enabled=amp):
+            den, _, sim, attn = model(p, [prompt] * n, m.repeat(n, 1, 1, 1))
+        dens.append(den.float())
+        size = den.shape[-2:]   # sim/attn có thể khác cỡ density -> đưa về cùng cỡ trước khi ghép
+        sims.append(torch.nn.functional.interpolate(sim.float(), size=size, mode="bilinear", align_corners=False))
+        attns.append(torch.nn.functional.interpolate(attn.float(), size=size, mode="bilinear", align_corners=False))
+    H, W = img.size(2), img.size(3)
+    # reassemble_patches phóng x8 rồi chia 64 (giữ tổng density) -> nhân lại 64 cho sim/attn (giữ giá trị)
+    re = lambda x: reassemble_patches(torch.cat(x, 0), nh, nw, H, W, patch_size=CROP, stride=stride)
+    den = re(dens) / DIV
+    return den.sum().item(), den, re(sims) * 64, re(attns) * 64, padded
+
+
+def set_timestep(model, t=0, noise=False, seed=42):
+    """A11: paper ghi timestep t = 1, code gốc dùng t = 0 và không thêm nhiễu (Count.extract_feat).
+    Thay extract_feat để dùng timestep t, tùy chọn thêm nhiễu q_sample đúng mức của SD v1.5
+    (scaled-linear betas 0.00085–0.012, 1000 bước). Latent của T2ICount không nhân scale_factor
+    0.18215 -> đổi sang thang đã scale để tính nhiễu rồi đổi lại, giữ đúng tỉ lệ tín hiệu/nhiễu như SD.
+    t=0, noise=False = đúng code gốc. Nhiễu dùng Generator riêng (seed) -> tất định giữa các lần chạy."""
+    import types
+    betas = torch.linspace(0.00085 ** 0.5, 0.012 ** 0.5, 1000, dtype=torch.float64) ** 2
+    abar = float(torch.cumprod(1 - betas, 0)[t])
+    gen = torch.Generator(device="cuda").manual_seed(seed)
+    SF = 0.18215
+
+    def extract_feat(self, img, prompt):
+        with torch.no_grad():
+            latents = self.vae.encode(img)
+            c = self.clip.encode(prompt)
+        z = latents.mode().detach()
+        if noise:
+            eps = torch.randn(z.shape, generator=gen, device=z.device, dtype=z.dtype)
+            z = (abar ** 0.5 * z * SF + (1 - abar) ** 0.5 * eps) / SF
+        tt = torch.full((img.shape[0],), t, device=img.device).long()
+        return self.unet(z, tt, c_crossattn=[c]), c
+
+    model.extract_feat = types.MethodType(extract_feat, model)
+    return abar
 
 
 def iter_fsc(data_root, split, names=None):
