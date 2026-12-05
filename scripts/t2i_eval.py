@@ -8,6 +8,8 @@ simple_subset_test.py của repo cha15yq/T2ICount.
 Bản mở rộng ở notebook 01: thêm scale, flip, lọc tập con, fn tùy chọn.
 Notebook 02 thêm: make_mask_template, with_template (prompt template cho A2).
 Notebook 05/06 thêm: predict_maps (E7: sim/attn của model), set_timestep (A11: t = 1).
+Notebook 07 thêm: predict_maps(raw_attn=True) (E7b: attention thô, không min-max theo cửa sổ).
+Notebook 08 thêm: predict_offset (A13: dịch lưới cửa sổ).
 """
 import os, sys, json, csv, time, random
 import numpy as np
@@ -158,29 +160,69 @@ def predict(model, img, prompt, mask, stride=CROP, chunk=4, amp=False, scale=1.0
 
 
 @torch.no_grad()
-def predict_maps(model, img, prompt, mask, stride=CROP, chunk=4, amp=False):
+def predict_maps(model, img, prompt, mask, stride=CROP, chunk=4, amp=False, raw_attn=False):
     """Như predict (scale=1, không flip) nhưng trả thêm 2 bản đồ nội tại của model (E7):
     sim  = cosine(text, ảnh) trong decoder (sim_x1, [-1, 1]);
     attn = cross-attention token class trong UNet (fused_attn, min-max theo từng cửa sổ, [0, 1]).
-    Ba bản đồ cùng độ phân giải ảnh. Trả về (count, den, sim, attn, padded)."""
+    raw_attn=True (E7b): trả thêm attn THÔ = cùng tổ hợp 0.1·a48 + 0.3·a24 + 0.6·a12 nhưng không
+    min-max (xác suất softmax trên 77 token, trung bình các token class) -> so sánh được giữa cửa sổ/ảnh.
+    fused_attn chỉ là output phụ, không đi vào decoder -> density không đổi.
+    Ba bản đồ cùng độ phân giải ảnh. Trả về (count, den, sim, attn, padded) [+ attn_raw nếu raw_attn]."""
+    import models.reg_model as RM
     img, padded = _pad_to_crop(img)
     m = mask.to(img.device).view(1, 77, 1, 1)
     patches, nh, nw = extract_patches(img, patch_size=CROP, stride=stride)
-    dens, sims, attns = [], [], []
-    for s in range(0, patches.size(0), chunk):
-        p = patches[s:s + chunk]
-        n = p.size(0)
-        with torch.autocast("cuda", dtype=torch.float16, enabled=amp):
-            den, _, sim, attn = model(p, [prompt] * n, m.repeat(n, 1, 1, 1))
-        dens.append(den.float())
-        size = den.shape[-2:]   # sim/attn có thể khác cỡ density -> đưa về cùng cỡ trước khi ghép
-        sims.append(torch.nn.functional.interpolate(sim.float(), size=size, mode="bilinear", align_corners=False))
-        attns.append(torch.nn.functional.interpolate(attn.float(), size=size, mode="bilinear", align_corners=False))
+    dens, sims, attns, raws = [], [], [], []
+    orig_norm, rec = RM.minmax_norm, []
+    if raw_attn:   # ghi lại input của minmax_norm (thứ tự trong forward: attn48, attn24, attn12)
+        RM.minmax_norm = lambda x: (rec.append(x.float()), orig_norm(x))[1]
+    try:
+        for s in range(0, patches.size(0), chunk):
+            p = patches[s:s + chunk]
+            n = p.size(0)
+            rec.clear()
+            with torch.autocast("cuda", dtype=torch.float16, enabled=amp):
+                den, _, sim, attn = model(p, [prompt] * n, m.repeat(n, 1, 1, 1))
+            dens.append(den.float())
+            size = den.shape[-2:]   # sim/attn có thể khác cỡ density -> đưa về cùng cỡ trước khi ghép
+            up = lambda x: torch.nn.functional.interpolate(x.float(), size=size, mode="bilinear", align_corners=False)
+            sims.append(up(sim))
+            attns.append(up(attn))
+            if raw_attn:
+                raws.append(up(0.1 * rec[0] + 0.3 * rec[1] + 0.6 * rec[2]))
+    finally:
+        RM.minmax_norm = orig_norm
     H, W = img.size(2), img.size(3)
     # reassemble_patches phóng x8 rồi chia 64 (giữ tổng density) -> nhân lại 64 cho sim/attn (giữ giá trị)
     re = lambda x: reassemble_patches(torch.cat(x, 0), nh, nw, H, W, patch_size=CROP, stride=stride)
     den = re(dens) / DIV
-    return den.sum().item(), den, re(sims) * 64, re(attns) * 64, padded
+    out = (den.sum().item(), den, re(sims) * 64, re(attns) * 64, padded)
+    return out + (re(raws) * 64,) if raw_attn else out
+
+
+@torch.no_grad()
+def predict_offset(model, img, prompt, mask, offset=0, chunk=4, amp=False):
+    """A13: dịch lưới cửa sổ theo chiều ngang. Cửa sổ bắt đầu ở 0, offset, offset+384, ... và
+    w-384 (luôn phủ kín ảnh); chỗ chồng lấy trung bình như reassemble_patches.
+    offset=0 -> đúng các cửa sổ của baseline (stride 384). Trả về (count, den, padded)."""
+    img, padded = _pad_to_crop(img)
+    _, _, h, w = img.shape
+    xs = {0, w - CROP} | set(range(offset, w - CROP + 1, CROP))
+    xs = sorted(x for x in xs if 0 <= x <= w - CROP)
+    m = mask.to(img.device).view(1, 77, 1, 1)
+    res = torch.zeros(1, 1, h, w, device=img.device)
+    norm = torch.zeros(1, 1, h, w, device=img.device)
+    for s in range(0, len(xs), chunk):
+        xb = xs[s:s + chunk]
+        p = torch.cat([img[:, :, :CROP, x:x + CROP] for x in xb], 0)   # mọi ảnh FSC cao 384
+        with torch.autocast("cuda", dtype=torch.float16, enabled=amp):
+            den = model(p, [prompt] * len(xb), m.repeat(len(xb), 1, 1, 1))[0].float()
+        den = torch.nn.functional.interpolate(den, scale_factor=8, mode="bilinear") / 64
+        for x, d in zip(xb, den):
+            res[:, :, :CROP, x:x + CROP] += d
+            norm[:, :, :CROP, x:x + CROP] += 1
+    den = res / norm.clamp(min=1) / DIV
+    return den.sum().item(), den, padded
 
 
 def set_timestep(model, t=0, noise=False, seed=42):
