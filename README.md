@@ -25,15 +25,23 @@ T2ICount_project/
 │   ├── 00_setup_reproduce_baseline.ipynb  ✅ cài đặt, tải dữ liệu, tái lập baseline
 │   ├── 01_A1_A3_stride_tta.ipynb      ✅ A1 + A3 gộp (dùng chung code)
 │   ├── 02_A2_prompt_ensemble.ipynb    ✅
-│   ├── 04_A4_text_sensitivity.ipynb   🕓
+│   ├── 04_A4_text_sensitivity.ipynb   ✅
 │   └── 05_A5_fruit_crossdomain.ipynb  🕓
 ├── results/
 │   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
 ├── kaggle_outputs/                    ✅ KHÔNG commit (.gitignore): output tải từ Kaggle của các hướng cải tiến
 │   ├── 01_A1_A3/                      ✅ output notebook 01 + file log
-│   └── 02_A2/                         ✅ output notebook 02 + file log
-├── demo/                              🕓 app Gradio
-└── docs/                              🕓 báo cáo, slide, ghi chú paper
+│   ├── 02_A2/                         ✅ output notebook 02 + file log
+│   └── 04_A4/                         ✅ output notebook 04 + `*_clean.csv`, `a4_q4_orig.csv` từ `scripts/a4_clean.py`
+├── scripts/                           ✅ code chạy local
+│   ├── t2i_eval.py                    ✅ bản sao ô 7 notebook 02 (module suy luận)
+│   ├── a4_clean.py                    ✅ A4: lọc cặp class đồng nghĩa, tính lại chỉ số + câu hỏi 4
+│   ├── d1_csv_figures.py              ✅ D1: hình từ CSV (không cần GPU)
+│   └── d1_density_maps.py             ✅ D1: density map (GPU local, đối chiếu số đếm với Kaggle)
+├── demo/
+│   └── app.py                         ✅ D4: demo Gradio (ảnh + class → số đếm + density map; tùy chọn template / stride / zoom / fp16)
+└── docs/
+    └── figures/                       ✅ PNG cho báo cáo / slide
 ```
 
 Quy ước:
@@ -60,15 +68,15 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A1 | Cửa sổ trượt chồng nhau | ✅ | Không hiệu quả: stride 192 chỉ −0.04 MAE val, −0.006 test, tốn 1.5× thời gian. Xem 5.3 |
 | A2 | Prompt engineering / prompt ensemble | ✅ | Chọn T2 "a photo of a number of {cls}": test −0.31 MAE (p = 0.09), nhưng FSC-147-S tệ hơn rõ (p < 0.01). Xem 5.3 |
 | A3 | Test-time augmentation, fp16 | ✅ | Adaptive zoom: val −1.43 MAE nhưng test chỉ −0.10 (p = 0.13). Lật ngang −0.12 val. fp16 nhanh 2.6× nhưng NaN 179/300 ảnh → **đã sửa** (bản vá (e) ô 4). Chạy lại trên T4 (05/12): 0 NaN, MAE 17.979 so với 17.978 (fp32), nhanh 2.8× |
-| A4 | Đánh giá độ nhạy với text (class không có trong ảnh) | ⬜ | |
+| A4 | Đánh giá độ nhạy với text (class không có trong ảnh) | ✅ | Thẻ E6. Near đếm như prompt đúng, far bị loại (test p = 9e-136); FSC-147-S: prompt sai gần như không giảm số đếm. Đã lọc 3 cặp đồng nghĩa ở S-v1. Xem 5.3 |
 | A5 | Đánh giá chéo miền trên tập trái cây | ⬜ | |
 | B1 | Đóng băng U-Net, train lại HSCM + Counter | ⬜ | Tùy chọn, chỉ làm nếu còn thời gian |
-| D1 | Phân tích lỗi và trực quan hóa density map | ⬜ | |
+| D1 | Phân tích lỗi và trực quan hóa density map | ✅ | 13 hình ở `docs/figures/` cho E0–E6 (`scripts/d1_csv_figures.py`, `scripts/d1_density_maps.py`) |
 | D2 | Báo cáo | ⬜ | |
 | D3 | Slide | ⬜ | |
-| D4 | Demo Gradio | ⬜ | |
+| D4 | Demo Gradio | ✅ | `demo/app.py`, chạy local. Kiểm tra qua API: phones `6894` ra 1.4 / 164.8 / 65.7 (T0 / T2 / stride 192), khớp Kaggle. fp32 0.62 s/ảnh trên RTX 4050; fp16 tự tắt khi GPU < 8 GB |
 
-**Việc tiếp theo:** A4 → D1 (hình density map) → D4 (demo, dùng fp16 có vá) → D2/D3. **Không làm notebook tổng hợp:** adaptive zoom (test p = 0.13) và template T2 (test p = 0.09, FSC-147-S tệ hơn có ý nghĩa) đều không có ý nghĩa thống kê, nên ghép lại khó ra kết quả mới mà vẫn tốn khoảng 3 giờ GPU.
+**Việc tiếp theo:** D2 (báo cáo) / D3 (slide) từ mục 8. **Không làm notebook tổng hợp:** adaptive zoom (test p = 0.13) và template T2 (test p = 0.09, FSC-147-S tệ hơn có ý nghĩa) đều không có ý nghĩa thống kê, nên ghép lại khó ra kết quả mới mà vẫn tốn khoảng 3 giờ GPU.
 
 ---
 
@@ -102,6 +110,15 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
    - tạo `/kaggle/working/t2i_eval.py`, module suy luận và đánh giá dùng chung cho mọi hướng;
    - chạy baseline và ghi kết quả vào `/kaggle/working/results/baseline/`.
 3. Tải output về: baseline (notebook 00) đặt vào `results/baseline/`; các notebook khác đặt vào `kaggle_outputs/<NN_mã hướng>/` (không commit), kèm file log.
+
+**Chạy local (hình D1, demo D4)** — cần GPU ~6 GB, checkpoint và ảnh tải sẵn (xem 8.6):
+1. Clone repo gốc, vá bằng ô 5 notebook 00 (đặt `REPO` = đường dẫn local).
+2. Venv: `python -m venv --system-site-packages <venv>` (đã có torch CUDA), rồi `pip install "transformers<5" inflect omegaconf einops kornia pytorch-lightning h5py "gradio<6" "opentelemetry-api<1.46"`.
+   - `gradio<6`: gradio 6 cần `huggingface-hub>=1.0`, xung đột transformers 4.57 (cần < 1.0).
+   - `opentelemetry-api<1.46`: bản 1.46 đổi `get_logger` sang tham số keyword, FastAPI 0.162 (gradio kéo về) gọi theo vị trí → lỗi 500 khi khởi động.
+3. Đặt `T2I_REPO=<repo đã vá>` (và `T2I_CACHE=<thư mục checkpoint + data/FSC>` nếu khác mặc định), rồi:
+   - `python scripts/d1_csv_figures.py` (không cần GPU), `python scripts/d1_density_maps.py` (thêm `PYTHONPATH=scripts`);
+   - `python demo/app.py` → mở http://127.0.0.1:7860.
 
 ### Các chỗ đã sửa trong code gốc (ô 4 của notebook)
 
@@ -217,6 +234,43 @@ Nhận xét:
 - **Thử dùng T2 có điều kiện** (chỉ khi `pred0 > τ`, phân tích offline, *không* dùng để chọn cấu hình): τ càng lớn thì càng ít hại FSC-147-S, nhưng phần lợi trên val/test cũng mất theo. Đánh đổi giữa ảnh thưa và ảnh đông, không có cấu hình nào thắng cả hai.
 - Kết luận: prompt template có ảnh hưởng thật tới số đếm (cả tốt lẫn xấu), nhưng không cải thiện được tổng thể. Đây là bằng chứng cho độ nhạy với text, liên quan trực tiếp tới A4.
 
+#### A4 — Độ nhạy với text: prompt sai class (notebook 04, 05/12/2026)
+
+Seed 42, stride 384, fp32, Kaggle T4. Output: `kaggle_outputs/04_A4/` (local). Kiểm tra: T0 với prompt đúng khớp baseline trên 30 ảnh (lệch 0.0). Class sai lấy từ pool class của chính tập đó: `near` / `far` = gần / xa nhất theo cosine của `text_feat` (embedding text của chính model), `random` = ngẫu nhiên từng ảnh.
+
+**Lỗi chọn cặp (phát hiện khi xem `neg_pairs.csv`):** pool của FSC-147-S v1 có từ đồng nghĩa / bao hàm: people ↔ folks, rose ↔ flowers, cakes ↔ cupcakes. Lượt near của S-v1 có **73/196 ảnh** hỏi bằng prompt gần như đúng (people → folks: 8.22 so với 8.52 khi prompt đúng). Số liệu S-v1 dưới đây đã **bỏ các cặp này** (`scripts/a4_clean.py` → `a4_metrics_clean.csv`, `a4_tests_clean.csv`); test không bị.
+
+**Chỉ số** (`pred_đúng` = baseline; tỉ lệ = trung vị của pred_sai / pred_đúng từng ảnh):
+
+| Tập | Lượt | n | Mean pred_sai | Tỉ lệ trung vị | % ảnh pred_sai < 1 | % ảnh pred_sai < pred_đúng | Spearman(pred_sai, GT) |
+|---|---|---|---|---|---|---|---|
+| test (mean pred_đúng 67.3) | T0 near | 1190 | 59.7 | **1.00** | 7% | 46% | 0.76 |
+| | T0 random | 1190 | 39.0 | 0.79 | 29% | 63% | 0.34 |
+| | T0 far | 1190 | 18.1 | **0.006** | 55% | 87% | 0.10 |
+| | T2 random | 1190 | 48.1 | 0.97 | 21% | 56% | 0.50 |
+| S-v1 (mean pred_đúng 8.8–9.0) | T0 near | 123 | 14.7 | 1.04 | 15% | 46% | 0.30 |
+| | T0 random | 193 | 19.1 | 1.01 | 22% | 50% | 0.04 |
+| | T0 far | 196 | 20.0 | 0.84 | 29% | 57% | 0.02 |
+| | T2 random | 193 | 24.4 | 1.18 | 16% | 40% | 0.07 |
+
+**Kiểm định cặp (Wilcoxon, cùng ảnh):**
+
+| Tập | Câu hỏi | n | Mean a / b | % ảnh a > b | p |
+|---|---|---|---|---|---|
+| test | Q2: near > far? | 1190 | 59.7 / 18.1 | 81% | **9e-136** |
+| test | Q3: T2 > T0 (cùng class random)? | 1190 | 48.1 / 39.0 | 48% (trung vị chênh 0) | **3e-15** |
+| S-v1 | Q2: near > far? | 123 | 14.7 / 12.9 | 56% | 0.26 |
+| S-v1 | Q3: T2 > T0? | 193 | 24.4 / 19.1 | 57% | **2e-6** |
+
+**Câu hỏi 4 trên S-v1** (`a4_q4_orig.csv`): ảnh FSC-147-S lấy từ FSC-147 nhưng gán class khác, thường số lượng nhỏ (ảnh `81`: class S-v1 "people", GT 1; class FSC-147 gốc "tomatoes"). Spearman của pred_sai với GT S-v1 ≈ 0 (far 0.02, random 0.04), với **số vật của class FSC-147 gốc** 0.14–0.28. Ngược lại, prompt đúng tương quan với GT S-v1 (0.59) chứ không với số vật gốc (0.09).
+
+Nhận xét:
+- **Q1:** mô hình hiếm khi trả về 0 cho class vắng mặt. Trên test, chỉ 7% (near), 29% (random), 55% (far) ảnh đếm < 1.
+- **Q2:** class gần nghĩa bị đếm gần như prompt đúng (tỉ lệ 1.00; hỏi "strawberries" trên ảnh táo `6281`: 634 so với 669). Class xa nghĩa phần lớn bị loại (tỉ lệ 0.006). ⇒ Mô hình phân biệt *loại* vật thể ở mức thô theo embedding text, không phân biệt được class gần nghĩa.
+- **Q3:** "a number of" làm đếm ảo nặng hơn (p rất nhỏ ở cả hai tập), khớp E5.
+- **Q4:** trên ảnh ít vật thể, prompt sai gần như không làm giảm số đếm (tỉ lệ ≈ 1, kể cả far 0.84), mean pred_sai (14–24) còn **cao hơn** prompt đúng (≈ 9). Số đếm sai theo vật chiếm ưu thế trong ảnh (cà chua ở `81`: 499 khi hỏi "eggs"), tương quan yếu–vừa. ⇒ Giải thích phần lớn lỗi đếm thừa ở FSC-147-S (mục 5.2) và vì sao prompt T2 hại FSC-147-S.
+- **Hạn chế:** FSC-147 chỉ gán một class mỗi ảnh nên class "sai" đôi khi có thật trong ảnh; pool class có đồng nghĩa (đã lọc 3 cặp, có thể còn cặp bao hàm khác chưa phát hiện).
+
 ### Những điểm code gốc khác paper (cần nêu trong báo cáo)
 
 - Paper ghi trích đặc trưng ở timestep **t = 1**, còn code dùng **t = 0** và không thêm nhiễu (`models/reg_model.py`). Vì vậy suy luận hoàn toàn tất định.
@@ -230,6 +284,9 @@ Nhận xét:
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
+- **05/12/2026** — Chạy notebook 04 (A4) trên Kaggle T4. Prompt đúng khớp baseline (lệch 0.0). Phát hiện pool class S-v1 có đồng nghĩa (people ↔ folks…) → lọc 73 ảnh near bằng `scripts/a4_clean.py`. Test: near tỉ lệ 1.00, far 0.006, p = 9e-136. Thêm 2 hình E6.
+- **05/12/2026** — D4: demo Gradio `demo/app.py` (gradio 5.50). Ảnh upload được đưa về cao 384 như FSC-147. Đo trên RTX 4050 6 GB: fp32 0.62 s/ảnh; fp16 6 s/ảnh (VRAM 6.8 GB tràn sang RAM) và làm các lượt fp32 sau chậm tới 5.8 s, kể cả khi đã `empty_cache` → app tắt fp16 khi GPU < 8 GB.
+- **05/12/2026** — D1: 11 hình ở `docs/figures/`. Density map chạy local (RTX 4050, fp32, `chunk=1`), 12 lượt khớp Kaggle (lệch ≤ 0.28). Phát hiện: phones `6894` bị đếm quân cờ vây (stride 192, T2); legos `7171` đếm chấm trên tấm đế; zoom ×2 làm model ngừng đếm táo ở `2219`.
 - **05/12/2026** — Chạy lại notebook 01 trên Kaggle T4 (có bản vá fp16 (e)). fp32 khớp lần chạy 03/12 (lệch 0.0 mọi CSV, MAE test 11.57). fp16 có vá: 0/300 NaN, MAE 17.979 (fp32 17.978), nhanh 2.8×. Đã push notebook A4 (đang chạy).
 - **04/12/2026** — Cập nhật 3 notebook trong `notebooks/`: ô 4 của 01, 02 đồng bộ với 00 (có bản vá fp16 (e), đọc/ghi UTF-8); thêm ô "Kết quả" dưới tiêu đề; bỏ các hướng dẫn kiểu debug. Logic fp32 không đổi.
 - **04/12/2026** — Quyết định không làm notebook tổng hợp (adaptive zoom và T2 đều không có ý nghĩa thống kê). Thứ tự còn lại: A4 → D1 → D4 → D2/D3.
@@ -275,13 +332,14 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 2. **Mô hình gốc T2ICount (CVPR 2025):** dùng Stable Diffusion v1.5 làm backbone trích đặc trưng (một bước denoise ở t = 0), module HSCM gộp đặc trưng nhiều tầng, Decoder có attention ảnh–text, Regressor xuất density map. Ảnh lớn được cắt thành cửa sổ 384×384.
 3. **Bước 1 — Tái lập (E0):** chạy checkpoint chính thức trên Kaggle T4. Khớp số công bố (lệch ≤ 0.09 MAE). Phải vá 7 chỗ tương thích thư viện (mục 4).
 4. **Bước 2 — Phân tích lỗi baseline:** 4 kiểu lỗi (mục 5.2): ảnh rất đông bị đếm thiếu; vài ảnh bỏ sót / đếm nhầm vật thể; ảnh ít vật thể bị đếm thừa; ảnh rộng phải chia nhiều cửa sổ.
-5. **Bước 3 — Mỗi kiểu lỗi một giả thuyết, chỉ dùng suy luận (không train lại):** stride chồng lấn (E1), lật ngang (E2), adaptive zoom (E3), fp16 để tăng tốc (E4), prompt template / ensemble (E5).
+5. **Bước 3 — Mỗi kiểu lỗi một giả thuyết, chỉ dùng suy luận (không train lại):** stride chồng lấn (E1), lật ngang (E2), adaptive zoom (E3), fp16 để tăng tốc (E4), prompt template / ensemble (E5). Thêm một phân tích độ nhạy với text (E6): hỏi bằng class không có trong ảnh.
 6. **Bước 4 — Kết quả:** chưa hướng nào cải thiện có ý nghĩa thống kê trên test. Nhưng mỗi hướng cho một phát hiện cụ thể:
    - Phóng to giúp ảnh đông nhưng hại ảnh thưa → cần thiết kế "adaptive".
    - Mô hình **rất nhạy với cách viết prompt**: "a number of" làm ảnh 1 vật thể bị đếm ra 165.
    - Bias của ảnh đông ngược chiều giữa val và test → cấu hình chọn trên val không chuyển được sang test.
-   - fp16 nhanh 2.6× nhưng bị NaN do tràn số trong attention của Decoder.
-7. **Thông điệp chính:** T2ICount mạnh nhưng giòn với các thay đổi lúc suy luận (độ phân giải, prompt). Cải tiến không cần train lại là có giới hạn; cải tiến thật cần thích nghi lúc train (B1) hoặc cơ chế chống đếm ảo khi ít vật thể.
+   - fp16 nhanh 2.6× nhưng bị NaN do tràn số trong attention của Decoder; đã sửa (nhanh 2.8×, MAE không đổi).
+   - Mô hình **không phân biệt được class gần nghĩa** (hỏi "strawberries" trên ảnh táo vẫn đếm đủ) và ở ảnh ít vật thì **đếm vật nổi bật bất kể prompt** (E6). Đây là gốc chung của đếm thừa ở FSC-147-S.
+7. **Thông điệp chính:** T2ICount mạnh nhưng giòn với các thay đổi lúc suy luận (độ phân giải, prompt). Cải tiến không cần train lại là có giới hạn; cải tiến thật cần thích nghi lúc train (B1) hoặc cơ chế chống đếm ảo khi ít vật thể, ví dụ huấn luyện thêm với prompt sai → density 0 (gợi ý từ E6).
 
 ### 8.3 Dòng thời gian
 
@@ -293,6 +351,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E3 | 03/12 | A3: adaptive zoom ×2 khi `pred0 > 200` (+ stride 192) | 11.57 (p = 0.13) | ⚠️ val tốt, test không chuyển được | như E1 |
 | E4 | 03/12 | A3: fp16 (autocast) + sửa NaN | Chỉ đo 300 ảnh val: NaN 179 → 0 sau bản vá; trên T4 MAE 17.979 so với 17.978 (fp32), nhanh 2.8× | ✅ sửa xong, đã kiểm trên T4 (05/12) | như E1; kiểm chứng local (RTX 4050) và Kaggle T4 |
 | E5 | 03/12 | A2: prompt template / ensemble | T2: 11.36 (p = 0.09); FSC-147-S tệ hơn có ý nghĩa | ❌ đánh đổi ảnh thưa – ảnh đông | `notebooks/02_A2_prompt_ensemble.ipynb` → `kaggle_outputs/02_A2/` |
+| E6 | 04–05/12 | A4: prompt sai class (near / random / far) | Phân tích, không có MAE. Near đếm như prompt đúng (tỉ lệ 1.00), far bị loại (0.006), p = 9e-136; FSC-147-S: prompt sai gần như không giảm số đếm | 🔍 mô hình không phân biệt class gần nghĩa; ảnh ít vật thì đếm vật nổi bật | `notebooks/04_A4_text_sensitivity.ipynb` → `kaggle_outputs/04_A4/` + `scripts/a4_clean.py` |
 
 ### 8.4 Thẻ thí nghiệm
 
@@ -309,6 +368,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 - **Kết quả:** val 13.80 / 58.92; test 11.67 / 97.63; S-v1 4.69 / 8.06; S-v2 5.99 / 10.55 (MAE / RMSE). Lệch số công bố tối đa 0.09 MAE.
 - **Phát hiện khi đọc code** (khác paper): code dùng t = 0, paper ghi t = 1; weight decay 5e-5 so với 1e-4; nhãn "MSE" thực chất là RMSE; FSC-147-S có 2 phiên bản.
 - **Phân tích lỗi:** mục 5.2. Đây là căn cứ chọn E1–E5.
+- **Hình đã có:** `docs/figures/e0_scatter_test.png` (scatter test), `docs/figures/e0_bias_by_gt.png` (bias theo nhóm GT, val/test), `docs/figures/e0_failures.png` (density map 3 lỗi điển hình: markers `1123` đếm thiếu, legos `7171` đếm **chấm trên tấm đế** thay vì khối lego, sheep `7042` ra 0).
 - **Hình gợi ý:**
   - Scatter `gt` vs `pred` (log–log) cho test, từ `results/baseline/fsc_test.csv`.
   - Bias theo nhóm GT (0–20, 20–50, …, > 500) cho val và test.
@@ -323,6 +383,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 - **Kết quả:** val 13.83 (256), 13.76 (192), baseline 13.80. Trên test, phần đóng góp của stride 192 trong cấu hình chọn là −0.006 MAE.
 - **Phân tích:** FSC-147-S tệ đi toàn bộ do stride 192, và gần như hết do một ảnh (`6894` phones, GT 1, dự đoán 1.4 → 65.7). Thêm cửa sổ chồng lấn có thể *tạo thêm* đếm ảo thay vì làm mượt.
 - **Bài học:** hiệu ứng biên không phải nguồn lỗi đáng kể của T2ICount. Lỗi chính nằm ở ảnh đông và ở text.
+- **Hình đã có:** `docs/figures/e1_e5_phones_6894.png`: với prompt "phones", stride 192 làm model đếm **quân cờ vây** trên bàn (density map rải theo quân cờ), không phải điện thoại.
 - **Hình gợi ý:** sơ đồ cửa sổ stride 384 / 192 trên một ảnh rộng; density map ảnh `6894` theo hai stride (phải chạy lại để vẽ).
 
 #### E2 — A3: TTA lật ngang
@@ -332,6 +393,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 - **Chi phí:** 2.19 s/ảnh, gấp 2.1 lần baseline.
 - **Kết quả (chỉ val):** 13.68 / 58.33, so với 13.80 / 58.92. Khi ghép với adaptive zoom thì không hơn stride 384 (12.40 so với 12.40). Không được chọn nên không có số test.
 - **Bài học:** dự đoán của T2ICount gần như bất biến với phép lật; TTA kiểu này không đáng chi phí gấp đôi.
+- **Hình đã có:** `docs/figures/e2_flip_scatter.png` (pred lật so với pred gốc, val; lệch tương đối trung vị 1.1%).
 
 #### E3 — A3: Adaptive zoom
 
@@ -346,6 +408,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
   2. Hiệu quả dao động mạnh theo ảnh. Tốt lên: sheep `7639` 271 → 55 (GT 20), sunglasses `2009` 375 → 249 (GT 198). Tệ đi: apples `2219` 386 → 19 (GT 356), markers `6658` 456 → 801 (GT 361).
   3. Chọn τ trong 44 cấu hình gây overfit val.
 - **Bài học:** độ phân giải đầu vào ảnh hưởng mạnh tới số đếm, nhưng không theo một chiều cố định. Muốn dùng zoom cần một tín hiệu tốt hơn `pred0` để quyết định khi nào phóng to (ví dụ độ tin cậy, kích thước vật thể ước lượng).
+- **Hình đã có:** `docs/figures/e3_tau_curve.png` (MAE val theo τ), `docs/figures/e3_control_sparse.png` (đối chứng ảnh thưa), `docs/figures/e3_zoom_examples.png` (density map). Quan sát từ hình: sheep `7639` baseline đếm cả **bụi cây** (271), zoom giảm còn 55; apples `2219` khi zoom ×2 model gần như **ngừng đếm táo** (mỗi quả quá to so với cỡ quen lúc train) và chỉ còn vệt ở dòng chữ watermark.
 - **Hình gợi ý:**
   - MAE val theo τ cho zoom ×1.5 / ×2, từ `kaggle_outputs/01_A1_A3/val_candidates.csv`.
   - Bar MAE / bias của tập đối chứng (baseline / ×1.5 / ×2), từ `val_zoom*_control.csv` join `results/baseline/fsc_val.csv`.
@@ -374,6 +437,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
   fp16 có vá lệch fp32 trung bình 0.016, tối đa 0.36 mỗi ảnh. Trên các ảnh từng NaN, lệch tối đa 0.22.
 - **Tốc độ (Kaggle T4, 05/12, có vá):** trung vị 0.369 s/ảnh so với 1.033 s (fp32), **nhanh 2.8×**; VRAM đỉnh 8.0 GB. Lệch fp32 trung bình 0.017, tối đa 0.29 mỗi ảnh. Các lượt fp32 khác của notebook 01 khớp lần chạy 03/12 (lệch 0.0 mọi CSV), cấu hình chọn và MAE test 11.57 giữ nguyên. Nguồn: `kaggle_outputs/01_A1_A3/fp16_check.json`.
 - **Máy local:** trên RTX 4050 6 GB, fp16 *chậm hơn* fp32 (6.5 s so với 0.57 s mỗi ảnh) vì autocast giữ thêm bản trọng số fp16, VRAM đỉnh 6.6 GB vượt 6 GB nên tràn sang RAM. Đây là giới hạn của máy local, không phải của bản vá. Số 2.6× (bản không vá, 03/12) và 2.8× (bản có vá, 05/12) đều đo trên T4 16 GB.
+- **Hình đã có:** `docs/figures/e4_seagulls_fp16.png` (seagulls `190`: density map fp32 và fp16 có vá gần như trùng). **Lưu ý:** CSV fp16 *không vá* (03/12) đã bị ghi đè bởi lần chạy lại 05/12, nên không vẽ lại được bảng NaN theo class; dùng số đã ghi ở trên (seagulls 36/37, flamingos 34/35, birds 49/57, pills 0/3).
 - **Hình gợi ý:** bảng số ảnh NaN theo class, từ `kaggle_outputs/01_A1_A3/val_fp16.csv`; sơ đồ luồng tính attention đánh dấu điểm tràn số.
 
 #### E5 — A2: Prompt template và prompt ensemble
@@ -392,10 +456,25 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
   - Ensemble không hơn template đơn tốt nhất.
   - Dùng T2 có điều kiện theo `pred0` (phân tích sau, không dùng để chọn) chỉ dịch chuyển điểm cân bằng giữa ảnh thưa và ảnh đông.
 - **Bài học:** số đếm của T2ICount phụ thuộc mạnh vào cách viết prompt, kể cả khi tên class không đổi. Đây là điểm yếu về độ bền (robustness) đáng nêu, và là động lực cho A4.
+- **Hình đã có:** `docs/figures/e5_candidates.png` (MAE val 9 ứng viên), `docs/figures/e5_class_template_heatmap.png` (ΔMAE so với T0 theo class × template), `docs/figures/e1_e5_phones_6894.png` (T2 cũng đếm quân cờ: 164.8).
 - **Hình gợi ý:**
   - Bar MAE val của 9 ứng viên, từ `kaggle_outputs/02_A2/val_candidates.csv`.
   - Heatmap MAE theo class × template, từ `val_per_class.csv`.
   - Ví dụ phones `6894` với T0 và T2, từ `final_fsc147s_v1.csv` join baseline.
+
+#### E6 — A4: Độ nhạy với text (prompt sai class)
+
+- **Động lực:** E5 cho thấy đổi cách viết prompt làm ảnh ít vật bị đếm ảo nặng; FSC-147-S bị đếm thừa ở 86–88% ảnh (mục 5.2). Câu hỏi: mô hình có thật sự "nghe" tên class không?
+- **Thiết kế:** đưa tên class **không có trong ảnh**; hiểu đúng thì phải đếm ≈ 0. Ba cách chọn class sai: near / far (gần / xa nhất theo cosine của `text_feat`, tức embedding text *của chính model*), random. Thêm T2 × random để nối E5. Chạy trên FSC-147 test (1190) và FSC-147-S v1 (196). Đây là phân tích, không chọn cấu hình nên không dùng val.
+- **Chi phí:** 4 lượt × 2 tập ≈ 1.6 giờ T4.
+- **Sự cố và cách xử lý:** xem `neg_pairs.csv` thì thấy pool S-v1 có đồng nghĩa / bao hàm (people ↔ folks, rose ↔ flowers, cakes ↔ cupcakes), làm 73/196 ảnh lượt near thực chất là prompt đúng. Lọc bỏ các cặp này khi phân tích (`scripts/a4_clean.py`), không chạy lại. Bài học: chọn class "sai" bằng embedding cần kiểm tra bằng mắt.
+- **Kết quả chính** (chi tiết ở 5.3):
+  - Test: near đếm như prompt đúng (tỉ lệ trung vị 1.00), far gần như bị loại (0.006), random ở giữa (0.79). Near > far ở 81% ảnh, p = 9e-136.
+  - FSC-147-S: prompt sai gần như không giảm số đếm (tỉ lệ 0.84–1.04); near không khác far (p = 0.26).
+  - T2 làm đếm ảo nặng hơn T0 ở cả hai tập (p = 3e-15 / 2e-6).
+  - S-v1: số đếm sai tương quan với số vật của class FSC-147 gốc (ρ 0.14–0.28), không với GT của S-v1 (≈ 0).
+- **Bài học:** text chỉ định hướng ở mức "loại vật thể thô". Khi ảnh có một loại vật chiếm ưu thế, mô hình đếm nó bất kể prompt nói gì, trừ khi prompt rất xa nghĩa. Đây là nguyên nhân chung của đếm thừa ở FSC-147-S, của phones `6894` (đếm quân cờ) và của legos `7171` (đếm chấm trên tấm đế). Hướng sửa cần train: thêm mẫu âm (prompt sai → density 0) khi huấn luyện.
+- **Hình đã có:** `docs/figures/e6_neg_types.png` (tỉ lệ trung vị theo loại class sai, test và S-v1), `docs/figures/e6_wrong_prompt.png` (density map: táo `6281` với apples / strawberries / stamps; ảnh `81` với people / eggs: model đếm cà chua).
 
 ### 8.5 Giao thức đánh giá chung (dùng cho phần Phương pháp của báo cáo)
 
@@ -423,9 +502,10 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 4. Tái lập: môi trường, vấn đề tương thích, kết quả (E0), khác biệt code – paper.
 5. Phân tích lỗi baseline (5.2).
 6. Các hướng cải tiến: mỗi hướng một tiểu mục theo thẻ E1–E5 (động lực → phương pháp → kết quả → phân tích).
-7. Giao thức đánh giá (8.5).
-8. Thảo luận: thông điệp chính (8.2 ý 7), hạn chế (overfit val, kích thước val nhỏ ở ảnh đông, chỉ suy luận).
-9. Kết luận và hướng phát triển (B1, C, cơ chế chống đếm ảo).
+7. Phân tích độ nhạy với text (E6): thiết kế class sai near / random / far, kết quả, lỗi chọn cặp đồng nghĩa và cách xử lý.
+8. Giao thức đánh giá (8.5).
+9. Thảo luận: thông điệp chính (8.2 ý 7), hạn chế (overfit val, kích thước val nhỏ ở ảnh đông, chỉ suy luận, FSC-147 một class mỗi ảnh).
+10. Kết luận và hướng phát triển (B1, C, cơ chế chống đếm ảo).
 
 **Slide (~12–15 trang):**
 1. Tiêu đề.
@@ -433,12 +513,13 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 3. Kiến trúc T2ICount.
 4. Tái lập: bảng khớp số.
 5. Phân tích lỗi: 4 kiểu lỗi.
-6. Tổng quan 5 thí nghiệm (bảng 8.3).
+6. Tổng quan 6 thí nghiệm (bảng 8.3).
 7. E3 adaptive zoom: ý tưởng + đối chứng ảnh thưa.
 8. E3: vì sao val không chuyển sang test.
 9. E5 prompt: mask template + bảng kết quả.
 10. E5: ví dụ "a number of" gây đếm ảo.
 11. E4 fp16: tràn số và bản vá.
-12. Bảng tổng kết test + p-value.
-13. Bài học và hướng phát triển.
-14. Demo.
+12. E6 prompt sai: near / far (`e6_neg_types.png`) + ví dụ táo / cà chua (`e6_wrong_prompt.png`).
+13. Bảng tổng kết test + p-value.
+14. Bài học và hướng phát triển.
+15. Demo.
