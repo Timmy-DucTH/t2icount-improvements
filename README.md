@@ -26,7 +26,7 @@ T2ICount_project/
 │   ├── 01_A1_A3_stride_tta.ipynb      ✅ A1 + A3 gộp (dùng chung code)
 │   ├── 02_A2_prompt_ensemble.ipynb    ✅
 │   ├── 04_A4_text_sensitivity.ipynb   ✅
-│   ├── 05_E7_signal_gating.ipynb      🔄 A14/E7: lọc density bằng sim / attention của model (sinh từ scripts/t2i_eval.py)
+│   ├── 05_E7_signal_gating.ipynb      ✅ A14/E7: lọc density bằng sim / attention của model (sinh từ scripts/t2i_eval.py)
 │   └── 06_A11_A12_robustness_timestep.ipynb 🔄 A12 độ bền với nhiễu ảnh + A11 timestep t = 1
 ├── results/
 │   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
@@ -34,7 +34,8 @@ T2ICount_project/
 │   ├── 01_A1_A3/                      ✅ output notebook 01 + file log
 │   ├── 02_A2/                         ✅ output notebook 02 + file log
 │   ├── 04_A4/                         ✅ output notebook 04 + `*_clean.csv`, `a4_q4_orig.csv` (a4_clean.py), `a9_*.csv` (a9_semantic_distance.py)
-│   ├── 05_E7/, 06_A11_A12/            🔄 output notebook 05, 06
+│   ├── 05_E7/                         ✅ output notebook 05 + file log
+│   ├── 06_A11_A12/                    🔄 output notebook 06
 │   └── a10_calibration.csv            ✅ từ scripts/a10_calibration.py
 ├── scripts/                           ✅ code chạy local
 │   ├── t2i_eval.py                    ✅ module suy luận (= ô 7 notebook 02 + predict_maps, set_timestep); ô t2i_eval.py của notebook 05/06 sinh từ file này
@@ -82,14 +83,14 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A10 | Hiệu chỉnh số đếm hậu kỳ (khớp trên val) | ❌ | Scale khi pred > τ: hệ số tối ưu trên val luôn 1.00; isotonic: test 11.67 → 13.65 (tệ hơn, p ≈ 0). Bias theo GT, không theo pred |
 | A11 | Timestep t = 1 (paper) so với t = 0 (code) | 🔄 | Notebook 06 đang chạy (val + test, có / không nhiễu) |
 | A12 | Độ bền với nhiễu ảnh (blur, JPEG, sáng/tối, thu nhỏ, nhiễu) | 🔄 | Notebook 06 đang chạy (300 ảnh test) |
-| A14 | Lọc density bằng sim map / cross-attention của model (E7) | 🔄 | Pilot local đạt (AUROC `sim_max` 0.94 val / 0.71 S-v1); notebook 05 đang chạy |
+| A14 | Lọc density bằng sim map / cross-attention của model (E7) | ✅ | Chọn trên val: attn > 0.15. Test 11.67 → 11.62 (p = 1e-9), S-v1 4.69 → 4.53, S-v2 5.99 → 5.71 (p < 1e-11). Có ý nghĩa thống kê nhưng **rất nhỏ**: chỉ cắt density nền (trung vị 0.005% số đếm), nhân đều ×0.992 (chọn trên val) cho test 11.51. θ lớn giúp FSC-147-S tới −37% nhưng hại val/test. Xem 5.3 |
 | B1 | Đóng băng U-Net, train lại HSCM + Counter | ⬜ | Tùy chọn, chỉ làm nếu còn thời gian |
 | D1 | Phân tích lỗi và trực quan hóa density map | ✅ | 13 hình ở `docs/figures/` cho E0–E6 (`scripts/d1_csv_figures.py`, `scripts/d1_density_maps.py`) |
 | D2 | Báo cáo | ⬜ | |
 | D3 | Slide | ⬜ | |
 | D4 | Demo Gradio | ✅ | `demo/app.py`, chạy local. Kiểm tra qua API: phones `6894` ra 1.4 / 164.8 / 65.7 (T0 / T2 / stride 192), khớp Kaggle. fp32 0.62 s/ảnh trên RTX 4050; fp16 tự tắt khi GPU < 8 GB |
 
-**Việc tiếp theo:** tải output notebook 05 (E7) và 06 (A11, A12), cập nhật 5.3 và mục 8; rồi D2 (báo cáo) / D3 (slide). Bỏ (05/12): A7, A8 (cần chạy lại zoom trên test, E3 đã cho thấy không chuyển được), A13 (trùng E1), A15 CARPK (cần tải dataset ngoài). **Không làm notebook tổng hợp:** adaptive zoom (test p = 0.13) và template T2 (test p = 0.09, FSC-147-S tệ hơn có ý nghĩa) đều không có ý nghĩa thống kê, nên ghép lại khó ra kết quả mới mà vẫn tốn khoảng 3 giờ GPU.
+**Việc tiếp theo:** tải output notebook 06 (A11, A12), cập nhật 5.3 và mục 8; rồi D2 (báo cáo) / D3 (slide). Bỏ (05/12): A7, A8 (cần chạy lại zoom trên test, E3 đã cho thấy không chuyển được), A13 (trùng E1), A15 CARPK (cần tải dataset ngoài). **Không làm notebook tổng hợp:** adaptive zoom (test p = 0.13) và template T2 (test p = 0.09, FSC-147-S tệ hơn có ý nghĩa) đều không có ý nghĩa thống kê, nên ghép lại khó ra kết quả mới mà vẫn tốn khoảng 3 giờ GPU.
 
 ---
 
@@ -337,6 +338,31 @@ Nhận xét:
 - **Điểm mù:** markers `1123` (GT 3701, pred 526, T2 524) có u gần 0: lỗi mà mọi template cùng mắc thì độ bất đồng không bắt được (bước nhảy ở độ phủ ~30% trên hình MAE test).
 - Đây là phân tích độ tin cậy, không phải cải tiến MAE (không chọn ngưỡng, không đổi dự đoán).
 
+#### A14 / E7 — Gate density bằng tín hiệu nội tại của model (notebook 05, 05/12/2026)
+
+Seed 42, stride 384, fp32, Kaggle T4. Output: `kaggle_outputs/05_E7/` (local). Kiểm tra: `den` của `predict_maps` khớp baseline trên cả 4 tập (lệch 0.0). Một lượt mỗi ảnh lưu số đếm của mọi ứng viên; chọn theo MAE val trong 69 ứng viên (gate pixel attn > θ, sim > θ, gate cả ảnh `sim_max ≥ s`, kết hợp).
+
+**Pilot local** (`scripts/e7_pilot.py`, RTX 4050, 193 ảnh S-v1 + 100 ảnh val, prompt đúng vs random): AUROC phân biệt prompt đúng/sai: `sim_max` 0.94 (val) / 0.71 (S-v1), số đếm 0.86 / 0.48, `attn` trung bình có trọng số 0.79 / 0.59.
+
+**Cấu hình chọn trên val:** `attn > 0.15` (val 13.80 → 13.72, p = 0.30 trên val).
+
+| Tập | n | MAE base → mới | RMSE base → mới | Tốt lên / tệ đi | p (Wilcoxon) |
+|---|---|---|---|---|---|
+| val | 1286 | 13.80 → 13.72 | 58.92 → 59.35 | 374 / 386 | 0.30 |
+| test | 1190 | 11.67 → **11.62** | 97.63 → 97.72 | 484 / 339 | **1.1e-9** |
+| S-v1 | 196 | 4.69 → **4.53** | 8.06 → 7.88 | 77 / 7 | **3.2e-12** |
+| S-v2 | 230 | 5.99 → **5.71** | 10.55 → 10.23 | 97 / 5 | **4.0e-16** |
+
+**Đối chứng:** nhân đều số đếm với hệ số k chọn trên val (k = 0.992): test 11.51 (tốt hơn gate, p = 1e-4), S-v1 4.64, S-v2 5.92 (gate tốt hơn, p ≤ 0.002).
+
+**Theo ngưỡng** (`candidates.csv`, hình `e7_theta_curve.png`, chỉ để phân tích): θ = 0.4 giảm MAE S-v1 37% (4.69 → 2.94), S-v2 42%, nhưng tăng val 64% và test 51%. Gate cả ảnh theo `sim_max` và gate pixel theo `sim` đều hại val/test nặng (sim > 0: test 24.1).
+
+Nhận xét:
+- Theo quy tắc báo cáo, đây là kết quả **có ý nghĩa thống kê** trên test và cả hai bản FSC-147-S. Nhưng mức cải thiện rất nhỏ (−0.05 MAE test, 0.5%). Wilcoxon nhạy với các thay đổi nhỏ nhưng đều đặn.
+- Gate θ = 0.15 chỉ cắt **density nền** có attention thấp (trung vị 0.005% số đếm mỗi ảnh; bias test +1.08 → +0.84). Nó **không** sửa lỗi E6 (đếm vật nổi bật): legos `7171` 809 → 802. Lý do: attention được min-max theo từng cửa sổ, nên vật chiếm ưu thế luôn có attention cao dù không đúng class.
+- Đối chứng nhân hệ số cho thấy trên test phần lớn lợi ích tương đương một hiệu chỉnh bias nhỏ. Trên FSC-147-S, gate tốt hơn nhân hệ số, vì ở đó density nền chiếm tỉ trọng lớn hơn so với số đếm nhỏ.
+- Đánh đổi theo θ lặp lại mô thức E3/E5: cái giúp ảnh ít vật / prompt lệch thì hại ảnh đông. Val gần như không có ca lệch class nên chọn θ nhỏ; muốn tận dụng θ lớn cần một tập chọn có ca lệch class (không có trong FSC-147).
+
 ### Những điểm code gốc khác paper (cần nêu trong báo cáo)
 
 - Paper ghi trích đặc trưng ở timestep **t = 1**, còn code dùng **t = 0** và không thêm nhiễu (`models/reg_model.py`). Vì vậy suy luận hoàn toàn tất định.
@@ -350,6 +376,7 @@ Nhận xét:
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
+- **05/12/2026** — Chạy notebook 05 (E7) trên Kaggle T4: khớp baseline 0.0 cả 4 tập. Chọn attn > 0.15 trên val; test 11.62 (p = 1e-9), S-v1 4.53, S-v2 5.71. Đối chứng nhân ×0.992 cho test 11.51 → lợi ích chủ yếu là cắt density nền. Thêm hình `e7_theta_curve.png`.
 - **05/12/2026** — A6, A9, A10 (không cần GPU): A9 ngưỡng cosine 0.19 trên test; A6 bỏ 20% ảnh bất định nhất → lỗi tương đối 0.198 → 0.091; A10 thất bại (isotonic test 13.65). Pilot E7 local (293 ảnh): `sim_max` AUROC 0.94 val / 0.71 S-v1, gate pixel theo sim hại val, theo attn ≈ 0.2 hơi lợi. Push notebook 05 (E7) và 06 (A11 + A12), smoke test local trước khi push. Thêm `predict_maps`, `set_timestep` vào `scripts/t2i_eval.py` (t = 0 vẫn khớp baseline). Giải nén toàn bộ ảnh FSC-147 vào cache local.
 - **05/12/2026** — Chạy notebook 04 (A4) trên Kaggle T4. Prompt đúng khớp baseline (lệch 0.0). Phát hiện pool class S-v1 có đồng nghĩa (people ↔ folks…) → lọc 73 ảnh near bằng `scripts/a4_clean.py`. Test: near tỉ lệ 1.00, far 0.006, p = 9e-136. Thêm 2 hình E6.
 - **05/12/2026** — D4: demo Gradio `demo/app.py` (gradio 5.50). Ảnh upload được đưa về cao 384 như FSC-147. Đo trên RTX 4050 6 GB: fp32 0.62 s/ảnh; fp16 6 s/ảnh (VRAM 6.8 GB tràn sang RAM) và làm các lượt fp32 sau chậm tới 5.8 s, kể cả khi đã `empty_cache` → app tắt fp16 khi GPU < 8 GB.
@@ -400,11 +427,13 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 3. **Bước 1 — Tái lập (E0):** chạy checkpoint chính thức trên Kaggle T4. Khớp số công bố (lệch ≤ 0.09 MAE). Phải vá 7 chỗ tương thích thư viện (mục 4).
 4. **Bước 2 — Phân tích lỗi baseline:** 4 kiểu lỗi (mục 5.2): ảnh rất đông bị đếm thiếu; vài ảnh bỏ sót / đếm nhầm vật thể; ảnh ít vật thể bị đếm thừa; ảnh rộng phải chia nhiều cửa sổ.
 5. **Bước 3 — Mỗi kiểu lỗi một giả thuyết, chỉ dùng suy luận (không train lại):** stride chồng lấn (E1), lật ngang (E2), adaptive zoom (E3), fp16 để tăng tốc (E4), prompt template / ensemble (E5). Thêm một phân tích độ nhạy với text (E6): hỏi bằng class không có trong ảnh.
-6. **Bước 4 — Kết quả:** chưa hướng nào cải thiện có ý nghĩa thống kê trên test. Nhưng mỗi hướng cho một phát hiện cụ thể:
+6. **Bước 4 — Kết quả:** E1–E5 không cải thiện có ý nghĩa thống kê trên test; chỉ E7 có ý nghĩa thống kê nhưng mức cải thiện rất nhỏ. Mỗi hướng cho một phát hiện cụ thể:
    - Phóng to giúp ảnh đông nhưng hại ảnh thưa → cần thiết kế "adaptive".
    - Mô hình **rất nhạy với cách viết prompt**: "a number of" làm ảnh 1 vật thể bị đếm ra 165.
    - Bias của ảnh đông ngược chiều giữa val và test → cấu hình chọn trên val không chuyển được sang test.
    - fp16 nhanh 2.6× nhưng bị NaN do tràn số trong attention của Decoder; đã sửa (nhanh 2.8×, MAE không đổi).
+   - Gate density bằng cross-attention của chính model (E7) cải thiện **có ý nghĩa thống kê nhưng rất nhỏ** (test −0.05 MAE, FSC-147-S −3 đến −5%): chỉ cắt được density nền, không chặn được việc đếm vật nổi bật.
+   - Độ bất đồng giữa các template báo được ảnh đáng ngờ (E8), nhưng mù với lỗi mà mọi template cùng mắc; hiệu chỉnh số đếm hậu kỳ thất bại (E9).
    - Mô hình **không phân biệt được class gần nghĩa** (hỏi "strawberries" trên ảnh táo vẫn đếm đủ) và ở ảnh ít vật thì **đếm vật nổi bật bất kể prompt** (E6). Đây là gốc chung của đếm thừa ở FSC-147-S.
 7. **Thông điệp chính:** T2ICount mạnh nhưng giòn với các thay đổi lúc suy luận (độ phân giải, prompt). Cải tiến không cần train lại là có giới hạn; cải tiến thật cần thích nghi lúc train (B1) hoặc cơ chế chống đếm ảo khi ít vật thể, ví dụ huấn luyện thêm với prompt sai → density 0 (gợi ý từ E6).
 
@@ -419,7 +448,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E4 | 03/12 | A3: fp16 (autocast) + sửa NaN | Chỉ đo 300 ảnh val: NaN 179 → 0 sau bản vá; trên T4 MAE 17.979 so với 17.978 (fp32), nhanh 2.8× | ✅ sửa xong, đã kiểm trên T4 (05/12) | như E1; kiểm chứng local (RTX 4050) và Kaggle T4 |
 | E5 | 03/12 | A2: prompt template / ensemble | T2: 11.36 (p = 0.09); FSC-147-S tệ hơn có ý nghĩa | ❌ đánh đổi ảnh thưa – ảnh đông | `notebooks/02_A2_prompt_ensemble.ipynb` → `kaggle_outputs/02_A2/` |
 | E6 | 04–05/12 | A4: prompt sai class (near / random / far) | Phân tích, không có MAE. Near đếm như prompt đúng (tỉ lệ 1.00), far bị loại (0.006), p = 9e-136; FSC-147-S: prompt sai gần như không giảm số đếm | 🔍 mô hình không phân biệt class gần nghĩa; ảnh ít vật thì đếm vật nổi bật | `notebooks/04_A4_text_sensitivity.ipynb` → `kaggle_outputs/04_A4/` + `scripts/a4_clean.py`, `scripts/a9_semantic_distance.py` (A9) |
-| E7 | 05/12 | A14: gate density bằng sim map / cross-attention của model | 🔄 đang chạy | | `notebooks/05_E7_signal_gating.ipynb` → `kaggle_outputs/05_E7/`; pilot `scripts/e7_pilot.py` |
+| E7 | 05/12 | A14: gate density bằng sim map / cross-attention của model | 11.62 (p = 1e-9); S-v1 4.53, S-v2 5.71 (p < 1e-11) | ⚠️ có ý nghĩa thống kê nhưng rất nhỏ; chỉ cắt density nền, không sửa đếm vật nổi bật |  `notebooks/05_E7_signal_gating.ipynb` → `kaggle_outputs/05_E7/`; pilot `scripts/e7_pilot.py` |
 | E8 | 05/12 | A6: độ bất đồng giữa template làm điểm bất định | Phân tích, không đổi MAE. Bỏ 20% ảnh bất định nhất: lỗi tương đối 0.198 → 0.091 | 🔍 bắt được lỗi do prompt, không bắt được lỗi mọi template cùng mắc | `scripts/a6_prompt_disagreement.py` (CSV của E5) |
 | E9 | 05/12 | A10: hiệu chỉnh số đếm hậu kỳ (scale / isotonic) | Scale: a = 1.00 (không đổi); isotonic 13.65 (tệ hơn) | ❌ bias theo GT, không theo pred | `scripts/a10_calibration.py` |
 | E10 | 05/12 | A11: timestep t = 1 | 🔄 đang chạy | | `notebooks/06_A11_A12_robustness_timestep.ipynb` → `kaggle_outputs/06_A11_A12/` |
@@ -549,6 +578,19 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 - **Bài học:** text chỉ định hướng ở mức "loại vật thể thô". Khi ảnh có một loại vật chiếm ưu thế, mô hình đếm nó bất kể prompt nói gì, trừ khi prompt rất xa nghĩa. Đây là nguyên nhân chung của đếm thừa ở FSC-147-S, của phones `6894` (đếm quân cờ) và của legos `7171` (đếm chấm trên tấm đế). Hướng sửa cần train: thêm mẫu âm (prompt sai → density 0) khi huấn luyện.
 - **Mở rộng A9 (khoảng cách ngữ nghĩa):** trên test, tỉ lệ trung vị pred_sai/pred_đúng chuyển từ ≈ 0 sang ≈ 1 trong khoảng cosine 0.15–0.25; vượt 0.5 tại **cosine ≈ 0.19** (CI 95% 0.18–0.22, chỉ dùng random: 0.18). Trên S-v1 không có ngưỡng: tỉ lệ ≈ 1 ở mọi mức cosine. ⇒ Có một "bán kính ngữ nghĩa" khá hẹp: class nào có embedding gần hơn mức đó đều bị đếm như class đúng.
 - **Hình đã có:** `docs/figures/e6_ratio_vs_sim.png` (A9: tỉ lệ theo cosine, test và S-v1), `docs/figures/e6_neg_types.png` (tỉ lệ trung vị theo loại class sai, test và S-v1), `docs/figures/e6_wrong_prompt.png` (density map: táo `6281` với apples / strawberries / stamps; ảnh `81` với people / eggs: model đếm cà chua).
+
+#### E7 — A14: Gate density bằng tín hiệu nội tại của model
+
+- **Động lực:** E6 cho thấy decoder đếm vật nổi bật bất kể prompt. Nhưng model còn hai bản đồ mà code đánh giá bỏ qua: `sim` (cosine text–ảnh trong decoder) và `attn` (cross-attention của token class trong UNet). Nếu chúng "nghe" prompt tốt hơn density thì dùng làm gate sẽ cắt phần đếm ảo, với chi phí bằng baseline.
+- **Pilot trước khi tốn GPU** (local, 293 ảnh, prompt đúng vs sai): `sim_max` phân biệt prompt đúng/sai tốt hơn số đếm (AUROC 0.94 so với 0.86 trên val; 0.71 so với 0.48 trên S-v1). Gate pixel theo sim hại val; theo attn ≈ 0.2 hơi lợi → đủ điều kiện chạy đầy đủ.
+- **Thiết kế:** thêm `predict_maps` (ghép sim/attn qua cửa sổ trượt như density, kiểm tra khớp baseline 0.0). Một lượt mỗi ảnh trên val, test, S-v1, S-v2, lưu số đếm của 69 ứng viên; chọn theo MAE val; đọc đúng cột đó trên test/S. Chi phí 1 giờ T4.
+- **Kết quả:** chọn `attn > 0.15`. Test 11.67 → 11.62 (p = 1.1e-9, 484 tốt lên / 339 tệ đi); S-v1 4.69 → 4.53 (77 / 7); S-v2 5.99 → 5.71 (97 / 5); RMSE test hơi tăng (97.63 → 97.72).
+- **Phân tích:**
+  - Mức cải thiện nhỏ: gate chỉ cắt density nền (trung vị 0.005% số đếm). Nhân đều ×0.992 (chọn trên val) cho test 11.51, tốt hơn gate; gate chỉ hơn trên FSC-147-S.
+  - Không sửa lỗi E6: legos `7171` 809 → 802. Attention được min-max theo cửa sổ, nên vật chiếm ưu thế luôn có attention cao.
+  - θ lớn (0.4) giảm MAE FSC-147-S 37–42% nhưng tăng val/test 51–64%: lại là đánh đổi ảnh ít vật – ảnh đông như E3, E5.
+- **Bài học:** tín hiệu nội tại có phân biệt được prompt ở mức ảnh, nhưng dùng làm gate pixel thì chỉ cắt được nền. Muốn chặn đếm vật nổi bật cần (1) một tập chọn có ca lệch class, hoặc (2) huấn luyện với mẫu âm.
+- **Hình đã có:** `docs/figures/e7_theta_curve.png` (ΔMAE % theo θ cho 4 tập).
 
 #### E8 — A6: Độ bất đồng giữa các template làm điểm bất định
 

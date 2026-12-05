@@ -185,5 +185,25 @@ def e6_neg_types():
     save(fig, "e6_neg_types.png")
 
 
+def e7_theta_curve():
+    """ΔMAE (%) so với baseline theo ngưỡng attn của gate E7, 4 tập; θ chọn trên val đánh dấu."""
+    c = pd.read_csv(ROOT / "kaggle_outputs" / "05_E7" / "candidates.csv").set_index("cand")
+    th = [0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4]
+    fig, ax = plt.subplots(figsize=(6.5, 3.8))
+    for col, lab, colr in [("MAE", "val (chọn θ)", BLUE), ("MAE_fsc_test", "test", ORANGE),
+                           ("MAE_fsc147s_v1", "FSC-147-S v1", AQUA), ("MAE_fsc147s_v2", "FSC-147-S v2", GRAY)]:
+        y = [(c.loc[f"attn>{t}", col] / c.loc["baseline", col] - 1) * 100 for t in th]
+        ax.plot(th, y, color=colr, lw=2, marker="o", ms=6, label=lab)
+    ax.axhline(0, color=INK2, lw=1, ls="--")
+    ax.axvline(0.15, color=GRAY, lw=1)
+    ax.annotate("θ = 0.15 (MAE val thấp nhất)", (0.15, 60), xytext=(5, 0), textcoords="offset points", fontsize=8, color=INK)
+    ax.set_ylim(-45, 70)
+    ax.set(xlabel="Ngưỡng θ: chỉ cộng density nơi cross-attention > θ", ylabel="ΔMAE so với baseline (%)",
+           title="E7: gate theo attention — θ lớn giúp FSC-147-S nhưng hại val/test")
+    ax.legend(frameon=False, loc="lower left")
+    save(fig, "e7_theta_curve.png")
+
+
 if __name__ == "__main__":
     e0_scatter(); e0_bias(); e2_flip(); e3_tau(); e3_control(); e5_candidates(); e5_heatmap(); e6_neg_types()
+    e7_theta_curve()
