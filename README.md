@@ -27,7 +27,12 @@ T2ICount_project/
 │   ├── 02_A2_prompt_ensemble.ipynb    ✅
 │   ├── 04_A4_text_sensitivity.ipynb   ✅
 │   ├── 05_E7_signal_gating.ipynb      ✅ A14/E7: lọc density bằng sim / attention của model (sinh từ scripts/t2i_eval.py)
-│   └── 06_A11_A12_robustness_timestep.ipynb 🔄 A12 độ bền với nhiễu ảnh + A11 timestep t = 1
+│   ├── 06_A11_A12_robustness_timestep.ipynb ✅ A12 độ bền với nhiễu ảnh + A11 timestep t = 1
+│   ├── 07_E7b_A16_raw_attn_contrast.ipynb ✅ E7b gate attention thô + tập chọn có mẫu âm; A16 trừ density prompt chung
+│   ├── 08_A7_A8_A13_zoom_offset.ipynb 🔄 A7/A8 zoom trên test + A13 dịch lưới cửa sổ
+│   ├── 09_A15_CARPK.ipynb             🔄 A15 CARPK (chéo miền) + gate E7/E7b
+│   ├── 10_B2_hard_negative_decoder.ipynb 🔄 B2 fine-tune decoder với hard negative
+│   └── 11_B3_prompt_tuning.ipynb      🔄 B3 học vector ngữ cảnh prompt (CoOp)
 ├── results/
 │   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
 ├── kaggle_outputs/                    ✅ KHÔNG commit (.gitignore): output tải từ Kaggle của các hướng cải tiến
@@ -35,7 +40,8 @@ T2ICount_project/
 │   ├── 02_A2/                         ✅ output notebook 02 + file log
 │   ├── 04_A4/                         ✅ output notebook 04 + `*_clean.csv`, `a4_q4_orig.csv` (a4_clean.py), `a9_*.csv` (a9_semantic_distance.py)
 │   ├── 05_E7/                         ✅ output notebook 05 + file log
-│   ├── 06_A11_A12/                    🔄 output notebook 06
+│   ├── 06_A11_A12/                    ✅ output notebook 06 + file log
+│   ├── 07_E7b_A16/                    ✅ output notebook 07 + file log
 │   └── a10_calibration.csv            ✅ từ scripts/a10_calibration.py
 ├── scripts/                           ✅ code chạy local
 │   ├── t2i_eval.py                    ✅ module suy luận (= ô 7 notebook 02 + predict_maps, set_timestep); ô t2i_eval.py của notebook 05/06 sinh từ file này
@@ -44,6 +50,9 @@ T2ICount_project/
 │   ├── a9_semantic_distance.py        ✅ A9: tỉ lệ đếm prompt sai theo cosine của cặp class
 │   ├── a10_calibration.py             ✅ A10: hiệu chỉnh số đếm hậu kỳ (scale / isotonic)
 │   ├── e7_pilot.py                    ✅ E7 pilot local: sim / attn có phân biệt prompt đúng–sai không
+│   ├── e7b_pilot.py                   ✅ E7b pilot local: attention thô / chuẩn hóa toàn ảnh
+│   ├── a7_a8_zoom.py                  🔄 A7/A8: chọn quy tắc zoom trên val, đọc test từ CSV notebook 08
+│   ├── t2i_finetune.py                ✅ B2/B3: loss gốc, hard negative, vector ngữ cảnh prompt; ô của notebook 10/11 sinh từ file này
 │   ├── d1_csv_figures.py              ✅ D1: hình từ CSV (không cần GPU)
 │   └── d1_density_maps.py             ✅ D1: density map (GPU local, đối chiếu số đếm với Kaggle)
 ├── demo/
@@ -62,7 +71,7 @@ Quy ước:
 
 ## 2. Tiến độ
 
-Cập nhật lần cuối: **05/12/2026**
+Cập nhật lần cuối: **06/12/2026**
 
 Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc thất bại (ghi lý do)
 
@@ -81,16 +90,22 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A6 | Độ bất đồng giữa các template làm điểm bất định | ✅ | Thẻ E8. Phân tích: Spearman(bất đồng, lỗi tương đối) 0.60 val / 0.46 test; bỏ 20% ảnh bất định nhất: lỗi tương đối test 0.198 → 0.091. Không bắt được lỗi mà mọi template cùng mắc (markers `1123`) |
 | A9 | Độ nhạy text theo khoảng cách ngữ nghĩa | ✅ | Mở rộng E6. Test: tỉ lệ trung vị vượt 0.5 tại cosine ≈ 0.19 (CI 95% 0.18–0.22); S-v1 không có ngưỡng (≈ 1 ở mọi mức) |
 | A10 | Hiệu chỉnh số đếm hậu kỳ (khớp trên val) | ❌ | Scale khi pred > τ: hệ số tối ưu trên val luôn 1.00; isotonic: test 11.67 → 13.65 (tệ hơn, p ≈ 0). Bias theo GT, không theo pred |
-| A11 | Timestep t = 1 (paper) so với t = 0 (code) | 🔄 | Notebook 06 đang chạy (val + test, có / không nhiễu) |
-| A12 | Độ bền với nhiễu ảnh (blur, JPEG, sáng/tối, thu nhỏ, nhiễu) | 🔄 | Notebook 06 đang chạy (300 ảnh test) |
+| A11 | Timestep t = 1 (paper) so với t = 0 (code) | ❌ | Thẻ E10. t = 1 tệ hơn nhẹ nhưng có ý nghĩa: test 11.67 → 11.82 (p = 2e-6), thêm nhiễu 11.84. Giữ t = 0 như code |
+| A12 | Độ bền với nhiễu ảnh (blur, JPEG, sáng/tối, thu nhỏ, nhiễu) | ✅ | Thẻ E11. 300 ảnh test (MAE sạch 7.33): blur σ=2 → 17.31, nhiễu σ=15 → 9.74 (p < 1e-6); JPEG q15, sáng/tối, thu nhỏ ½: không đổi có ý nghĩa |
 | A14 | Lọc density bằng sim map / cross-attention của model (E7) | ✅ | Chọn trên val: attn > 0.15. Test 11.67 → 11.62 (p = 1e-9), S-v1 4.69 → 4.53, S-v2 5.99 → 5.71 (p < 1e-11). Có ý nghĩa thống kê nhưng **rất nhỏ**: chỉ cắt density nền (trung vị 0.005% số đếm), nhân đều ×0.992 (chọn trên val) cho test 11.51. θ lớn giúp FSC-147-S tới −37% nhưng hại val/test. Xem 5.3 |
+| A14b | E7b: gate attention thô / chuẩn hóa toàn ảnh, tập chọn có mẫu âm | ❌ | Thẻ E12. Chọn `img > 0.2`: S-v1 4.37, S-v2 5.39 nhưng test 11.70 (tệ hơn); không thắng E7. Gate làm ảnh đông bị đếm thiếu |
+| A16 | Trừ density của prompt chung `objects` | ❌ | Thẻ E12. `sub0.25`: S-v1 3.70, S-v2 4.81 nhưng test 14.54, val 16.28 (p < 1e-18): xóa cả vật thật |
+| A7, A8, A13 | Zoom có điều kiện / median đa tỉ lệ; dịch lưới cửa sổ | 🔄 | Notebook 08 chờ slot GPU Kaggle. Phía val (`scripts/a7_a8_zoom.py`): A7 = E3 (val 12.40), A8 val 12.54 |
+| A15 | CARPK (chéo miền) | 🔄 | Notebook 09 chờ slot GPU |
+| B2 | Fine-tune decoder với hard negative + loss số đếm cho mẫu âm | 🔄 | Notebook 10 đang xếp hàng trên Kaggle |
+| B3 | Prompt tuning (học 4 vector ngữ cảnh, model đóng băng) | 🔄 | Notebook 11 đang xếp hàng trên Kaggle |
 | B1 | Đóng băng U-Net, train lại HSCM + Counter | ⬜ | Tùy chọn, chỉ làm nếu còn thời gian |
 | D1 | Phân tích lỗi và trực quan hóa density map | ✅ | 13 hình ở `docs/figures/` cho E0–E6 (`scripts/d1_csv_figures.py`, `scripts/d1_density_maps.py`) |
 | D2 | Báo cáo | ⬜ | |
 | D3 | Slide | ⬜ | |
 | D4 | Demo Gradio | ✅ | `demo/app.py`, chạy local. Kiểm tra qua API: phones `6894` ra 1.4 / 164.8 / 65.7 (T0 / T2 / stride 192), khớp Kaggle. fp32 0.62 s/ảnh trên RTX 4050; fp16 tự tắt khi GPU < 8 GB |
 
-**Việc tiếp theo:** tải output notebook 06 (A11, A12), cập nhật 5.3 và mục 8; rồi D2 (báo cáo) / D3 (slide). Bỏ (05/12): A7, A8 (cần chạy lại zoom trên test, E3 đã cho thấy không chuyển được), A13 (trùng E1), A15 CARPK (cần tải dataset ngoài). **Không làm notebook tổng hợp:** adaptive zoom (test p = 0.13) và template T2 (test p = 0.09, FSC-147-S tệ hơn có ý nghĩa) đều không có ý nghĩa thống kê, nên ghép lại khó ra kết quả mới mà vẫn tốn khoảng 3 giờ GPU.
+**Việc tiếp theo:** chờ output notebook 08–11 (A7/A8/A13, A15, B2, B3), cập nhật 5.3 và mục 8; rồi D2 (báo cáo) / D3 (slide). 06/12: làm lại cả các hướng đã bỏ ngày 05/12 (A7, A8, A13, A15) theo yêu cầu, để có kết quả đầy đủ. **Không làm B4 (exemplar) và C (đổi backbone):** cả hai cần đổi kiến trúc và train lại toàn bộ (paper train 400 epoch trên RTX A6000), không có checkpoint để bắt đầu; chỉ ghi ở hướng phát triển.
 
 ---
 
@@ -108,8 +123,15 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A10 | Hiệu chỉnh số đếm hậu kỳ (scale khi pred > τ, isotonic) khớp trên val | Ảnh đông bị đếm thiếu có hệ thống (5.2) | Không cần GPU |
 | A11 | Timestep t = 1 (như paper) thay vì t = 0 (như code) | Điểm khác paper – code (5.3) | Chỉ suy luận |
 | A12 | Độ bền với nhiễu ảnh | Thông điệp "mô hình giòn" (8.2) | Chỉ suy luận |
+| A7 / A8 | Zoom có điều kiện (theo pred0 và độ lệch giữa tỉ lệ) / median số đếm đa tỉ lệ | E3: zoom giúp ảnh đông, hại ảnh thưa | Chỉ suy luận (zoom trên test) |
+| A13 | Dịch lưới cửa sổ (offset 96/192/288 px) | Số đếm phụ thuộc cách cắt cửa sổ? (gần E1) | Chỉ suy luận |
+| A15 | CARPK (bãi đỗ xe, drone) | Paper có báo CARPK; nhóm chưa tái lập | Chỉ suy luận |
+| A16 | Trừ density của prompt chung (`objects`) | E6: vật nổi bật được đếm với mọi prompt | Chỉ suy luận |
+| B2 | Fine-tune decoder với hard negative (class gần nghĩa, GT = 0) + loss số đếm | E6 + đọc code train: mẫu âm gốc là class ngẫu nhiên và loss không ép số đếm về 0 | Train nhẹ (~40 phút T4) |
+| B3 | Prompt tuning: học 4 vector ngữ cảnh trước tên class (CoOp) | E5: template viết tay đổi số đếm mạnh | Train nhẹ (~25 phút T4) |
 | A14 | Gate density map bằng sim map (decoder) / cross-attention (UNet) của chính model | E6: decoder đếm vật nổi bật bất kể prompt; hai bản đồ này có sẵn nhưng code đánh giá bỏ qua | Chỉ suy luận, 1 lượt như baseline |
 | B1 | Lưu sẵn đặc trưng của U-Net đã đóng băng, train lại HSCM + Counter | Thích nghi miền; thử lại siêu tham số của loss | Train nhẹ |
+| B4 | Thêm exemplar (vài box mẫu) vào mô hình | Hướng few-shot | Đổi kiến trúc + train lại: chỉ ghi ở mục hướng phát triển |
 | C | Thay backbone (SD 2.1/SDXL), train lại toàn bộ | Paper train 400 epoch trên RTX A6000 | Chỉ ghi ở mục hướng phát triển |
 
 **Quy tắc so sánh công bằng:**
@@ -363,6 +385,59 @@ Nhận xét:
 - Đối chứng nhân hệ số cho thấy trên test phần lớn lợi ích tương đương một hiệu chỉnh bias nhỏ. Trên FSC-147-S, gate tốt hơn nhân hệ số, vì ở đó density nền chiếm tỉ trọng lớn hơn so với số đếm nhỏ.
 - Đánh đổi theo θ lặp lại mô thức E3/E5: cái giúp ảnh ít vật / prompt lệch thì hại ảnh đông. Val gần như không có ca lệch class nên chọn θ nhỏ; muốn tận dụng θ lớn cần một tập chọn có ca lệch class (không có trong FSC-147).
 
+#### A14b / E7b + A16 — Gate attention thô, tập chọn có mẫu âm; trừ density prompt chung (notebook 07, 06/12/2026) ❌
+
+Seed 42, fp32, Kaggle T4. Output: `kaggle_outputs/07_E7b_A16/`. Density khớp baseline trên cả 4 tập (lệch 0.0). Sửa hai lý do E7 chỉ cắt được nền: (1) gate theo attention **thô** (không min-max theo cửa sổ, `raw > θ`) hoặc min-max **trên toàn ảnh** (`img > θ`); (2) **tập chọn = val + 400 ảnh train hỏi bằng class sai** (cosine < 0.3, không chung từ; GT = 0). A16: thêm 1 lượt prompt `objects`, đếm Σ max(0, den − α·den_objects). Pilot local (`scripts/e7b_pilot.py`, 100 ảnh val + 193 S-v1): `raw > 0.03` S-v1 4.75 → 3.46, val 2.80 → 2.85.
+
+| Cấu hình (cách chọn) | val | test | S-v1 | S-v2 |
+|---|---|---|---|---|
+| baseline | 13.80 | 11.67 | 4.69 | 5.99 |
+| E7 `attn>0.15` (val, notebook 05) | 13.72 | **11.62** | 4.53 | 5.71 |
+| E7b `img>0.2` (val + mẫu âm) [chính] | 14.03 (p = 0.33) | 11.70 (p = 3e-4, tệ hơn) | **4.37** | **5.39** |
+| E7b `img>0.1` (chỉ val) | 13.74 | 11.63 (p = 1e-10) | 4.62 | 5.85 |
+| A16 `sub0.25` (cả hai cách) | 16.28 | 14.54 | **3.70** | **4.81** |
+| `raw>0.03` (không được chọn) | 31.96 | 19.74 | 3.42 | 3.44 |
+
+(p: Wilcoxon cặp với baseline; FSC-147-S của các cấu hình được chọn đều p < 1e-9.)
+
+Nhận xét:
+- Không cấu hình nào thắng E7 cả ở val/test lẫn FSC-147-S. Thêm mẫu âm vào tập chọn chỉ đẩy ngưỡng lên, chuyển lợi ích từ test sang FSC-147-S.
+- **Vì sao pilot sai:** chia theo GT, gate giảm đếm thừa ở ảnh ít vật nhưng **tăng đếm thiếu ở ảnh đông** (vật nhỏ → attention thô trên mỗi pixel thấp). `raw > 0.03` trên val: bias nhóm GT > 300 là −470 (baseline −178), nhóm 100–300 là −70 (baseline −7). 100 ảnh val của pilot phần lớn ít vật nên không lộ ra.
+- Mẫu âm (prompt sai): số đếm trung bình 22.2; cấu hình chính chỉ giảm còn 19.9. Muốn ≤ 5 phải `raw > 0.04` (val 45.7).
+- A16 giúp FSC-147-S nhiều nhất (v1 −21%) nhưng hại val/test 18–25%: phép trừ xóa cả vật thật, đúng rủi ro A4 (class gần nghĩa và prompt chung kích hoạt cùng vùng).
+- Kết luận: gate suy luận không tách được "vật đúng class" với "vật nổi bật"; mọi biến thể đều là đánh đổi ảnh ít vật – ảnh đông. Đây là căn cứ cho B2 (train với hard negative).
+
+#### A11 — Timestep t = 1 như paper (notebook 06, 06/12/2026) ❌
+
+Toàn bộ val + test, t = 1 chỉ đổi timestep embedding (a) hoặc thêm nhiễu q_sample đúng lịch SD v1.5, ᾱ₁ = 0.9983, seed cố định (b). Output: `kaggle_outputs/06_A11_A12/`.
+
+| Biến thể | Tập | MAE base → mới | RMSE base → mới | Trung vị / max \|Δpred\| | p (Wilcoxon) |
+|---|---|---|---|---|---|
+| t = 1 | val | 13.80 → 13.81 | 58.92 → 58.69 | 0.06 / 33.8 | 0.002 |
+| t = 1 | test | 11.67 → 11.82 | 97.63 → 98.07 | 0.06 / 56.0 | 2e-6 |
+| t = 1 + nhiễu | val | 13.80 → 13.82 | 58.92 → 58.75 | 0.10 / 53.1 | 0.001 |
+| t = 1 + nhiễu | test | 11.67 → 11.84 | 97.63 → 98.11 | 0.10 / 56.7 | 5e-4 |
+
+Nhận xét: khác biệt paper/code **có ảnh hưởng nhưng nhỏ, và theo hướng xấu**: checkpoint được train với code t = 0 nên t = 0 là đúng. Phần lớn ảnh gần như không đổi (trung vị |Δ| ≈ 0.06), lệch tập trung ở vài ảnh đông.
+
+#### A12 — Độ bền với nhiễu ảnh (notebook 06, 06/12/2026, phân tích)
+
+300 ảnh test (seed 42; MAE sạch 7.33, bias sạch +2.90), Wilcoxon cặp |lỗi| với ảnh sạch.
+
+| Nhiễu | MAE | Bias | Trung vị \|Δ\| tương đối | Ảnh lệch > 20% | p |
+|---|---|---|---|---|---|
+| Gaussian blur σ = 2 | **17.31** | −14.59 | 11.2% | 32.7% | 5e-10 |
+| Nhiễu Gaussian σ = 15 | **9.74** | +6.29 | 3.3% | 6.7% | 7e-7 |
+| Tối ×0.6 | 7.86 | +2.90 | 1.7% | 4.0% | 0.25 |
+| Thu nhỏ ½ rồi phóng lại | 7.63 | −0.35 | 2.9% | 6.3% | 0.29 |
+| Sáng ×1.4 | 7.49 | +2.65 | 1.2% | 3.3% | 0.76 |
+| JPEG q = 15 | 7.42 | +0.33 | 2.9% | 5.7% | 0.69 |
+
+Nhận xét:
+- Bền với nén JPEG, độ sáng và mất chi tiết vừa phải (thu nhỏ ½).
+- **Blur** làm đếm thiếu, nặng dần theo độ đông (trung vị Δ tương đối: −4% ở GT ≤ 50, −16% ở 50–300, −20% ở > 300): vật nhỏ nhòe vào nhau.
+- **Nhiễu Gaussian** làm đếm thừa đều (+2 đến +4% ở mọi nhóm GT): hạt nhiễu bị coi là vật.
+
 ### Những điểm code gốc khác paper (cần nêu trong báo cáo)
 
 - Paper ghi trích đặc trưng ở timestep **t = 1**, còn code dùng **t = 0** và không thêm nhiễu (`models/reg_model.py`). Vì vậy suy luận hoàn toàn tất định.
@@ -376,6 +451,7 @@ Nhận xét:
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
+- **06/12/2026** — Notebook 06 (A11 + A12) và 07 (E7b + A16) chạy xong trên Kaggle T4. A11: t = 1 tệ hơn nhẹ (test 11.82, p = 2e-6) → giữ t = 0. A12: blur σ=2 MAE 7.33 → 17.31, nhiễu σ=15 → 9.74; JPEG/sáng/tối/thu nhỏ không đổi có ý nghĩa. E7b/A16: không thắng E7, gate làm ảnh đông bị đếm thiếu. Viết và smoke test notebook 10 (B2) và 11 (B3), `scripts/t2i_finetune.py`; đẩy 08–11 lên Kaggle (chờ slot GPU). Ô 5d của notebook 06–11 lấy ảnh từ Kaggle dataset `hongonthi/fscd-147` vì link Drive bị giới hạn lượt tải.
 - **05/12/2026** — Chạy notebook 05 (E7) trên Kaggle T4: khớp baseline 0.0 cả 4 tập. Chọn attn > 0.15 trên val; test 11.62 (p = 1e-9), S-v1 4.53, S-v2 5.71. Đối chứng nhân ×0.992 cho test 11.51 → lợi ích chủ yếu là cắt density nền. Thêm hình `e7_theta_curve.png`.
 - **05/12/2026** — A6, A9, A10 (không cần GPU): A9 ngưỡng cosine 0.19 trên test; A6 bỏ 20% ảnh bất định nhất → lỗi tương đối 0.198 → 0.091; A10 thất bại (isotonic test 13.65). Pilot E7 local (293 ảnh): `sim_max` AUROC 0.94 val / 0.71 S-v1, gate pixel theo sim hại val, theo attn ≈ 0.2 hơi lợi. Push notebook 05 (E7) và 06 (A11 + A12), smoke test local trước khi push. Thêm `predict_maps`, `set_timestep` vào `scripts/t2i_eval.py` (t = 0 vẫn khớp baseline). Giải nén toàn bộ ảnh FSC-147 vào cache local.
 - **05/12/2026** — Chạy notebook 04 (A4) trên Kaggle T4. Prompt đúng khớp baseline (lệch 0.0). Phát hiện pool class S-v1 có đồng nghĩa (people ↔ folks…) → lọc 73 ảnh near bằng `scripts/a4_clean.py`. Test: near tỉ lệ 1.00, far 0.006, p = 9e-136. Thêm 2 hình E6.
@@ -433,6 +509,8 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
    - Bias của ảnh đông ngược chiều giữa val và test → cấu hình chọn trên val không chuyển được sang test.
    - fp16 nhanh 2.6× nhưng bị NaN do tràn số trong attention của Decoder; đã sửa (nhanh 2.8×, MAE không đổi).
    - Gate density bằng cross-attention của chính model (E7) cải thiện **có ý nghĩa thống kê nhưng rất nhỏ** (test −0.05 MAE, FSC-147-S −3 đến −5%): chỉ cắt được density nền, không chặn được việc đếm vật nổi bật.
+   - Gate mạnh hơn (attention thô, tập chọn có mẫu âm, trừ density prompt chung: E12) chỉ chuyển lợi ích từ test sang FSC-147-S, vì ảnh đông bị đếm thiếu. Timestep t = 1 như paper hơi tệ hơn t = 0 của code (E10).
+   - Mô hình bền với JPEG, độ sáng, thu nhỏ ½, nhưng blur làm đếm thiếu (MAE ×2.4) và nhiễu Gaussian làm đếm thừa (E11).
    - Độ bất đồng giữa các template báo được ảnh đáng ngờ (E8), nhưng mù với lỗi mà mọi template cùng mắc; hiệu chỉnh số đếm hậu kỳ thất bại (E9).
    - Mô hình **không phân biệt được class gần nghĩa** (hỏi "strawberries" trên ảnh táo vẫn đếm đủ) và ở ảnh ít vật thì **đếm vật nổi bật bất kể prompt** (E6). Đây là gốc chung của đếm thừa ở FSC-147-S.
 7. **Thông điệp chính:** T2ICount mạnh nhưng giòn với các thay đổi lúc suy luận (độ phân giải, prompt). Cải tiến không cần train lại là có giới hạn; cải tiến thật cần thích nghi lúc train (B1) hoặc cơ chế chống đếm ảo khi ít vật thể, ví dụ huấn luyện thêm với prompt sai → density 0 (gợi ý từ E6).
@@ -451,8 +529,13 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E7 | 05/12 | A14: gate density bằng sim map / cross-attention của model | 11.62 (p = 1e-9); S-v1 4.53, S-v2 5.71 (p < 1e-11) | ⚠️ có ý nghĩa thống kê nhưng rất nhỏ; chỉ cắt density nền, không sửa đếm vật nổi bật |  `notebooks/05_E7_signal_gating.ipynb` → `kaggle_outputs/05_E7/`; pilot `scripts/e7_pilot.py` |
 | E8 | 05/12 | A6: độ bất đồng giữa template làm điểm bất định | Phân tích, không đổi MAE. Bỏ 20% ảnh bất định nhất: lỗi tương đối 0.198 → 0.091 | 🔍 bắt được lỗi do prompt, không bắt được lỗi mọi template cùng mắc | `scripts/a6_prompt_disagreement.py` (CSV của E5) |
 | E9 | 05/12 | A10: hiệu chỉnh số đếm hậu kỳ (scale / isotonic) | Scale: a = 1.00 (không đổi); isotonic 13.65 (tệ hơn) | ❌ bias theo GT, không theo pred | `scripts/a10_calibration.py` |
-| E10 | 05/12 | A11: timestep t = 1 | 🔄 đang chạy | | `notebooks/06_A11_A12_robustness_timestep.ipynb` → `kaggle_outputs/06_A11_A12/` |
-| E11 | 05/12 | A12: độ bền với nhiễu ảnh | 🔄 đang chạy | | như E10 |
+| E10 | 05–06/12 | A11: timestep t = 1 (như paper) | 11.82 (p = 2e-6); có nhiễu 11.84 | ❌ tệ hơn nhẹ; giữ t = 0 như code | `notebooks/06_A11_A12_robustness_timestep.ipynb` → `kaggle_outputs/06_A11_A12/` |
+| E11 | 05–06/12 | A12: độ bền với nhiễu ảnh (300 ảnh test) | Sạch 7.33; blur 17.31, nhiễu σ15 9.74 (p < 1e-6); JPEG, sáng/tối, thu nhỏ: không đổi có ý nghĩa | 🔍 giòn với blur và nhiễu, bền với phần còn lại | như E10 |
+| E12 | 05–06/12 | A14b/E7b: gate attention thô + tập chọn có mẫu âm; A16: trừ density prompt chung | E7b 11.70 (tệ hơn), S-v1 4.37; A16 14.54, S-v1 3.70 | ❌ không thắng E7; ảnh đông bị đếm thiếu | `notebooks/07_E7b_A16_raw_attn_contrast.ipynb` → `kaggle_outputs/07_E7b_A16/`; pilot `scripts/e7b_pilot.py` |
+| E13 | 06/12 | A7/A8: zoom có điều kiện / median đa tỉ lệ; A13: dịch lưới cửa sổ | 🔄 chờ GPU | | `notebooks/08_A7_A8_A13_zoom_offset.ipynb` + `scripts/a7_a8_zoom.py` |
+| E14 | 06/12 | A15: CARPK | 🔄 chờ GPU | | `notebooks/09_A15_CARPK.ipynb` |
+| E15 | 06/12 | B2: fine-tune decoder với hard negative | 🔄 đang xếp hàng | | `notebooks/10_B2_hard_negative_decoder.ipynb` |
+| E16 | 06/12 | B3: prompt tuning (CoOp) | 🔄 đang xếp hàng | | `notebooks/11_B3_prompt_tuning.ipynb` |
 
 ### 8.4 Thẻ thí nghiệm
 
@@ -600,6 +683,29 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 - **Điểm mù:** markers `1123` (GT 3701, cả T0 và T2 ra ~525): lỗi hệ thống mà mọi template cùng mắc không làm tăng độ bất đồng.
 - **Bài học:** độ nhạy với prompt (điểm yếu ở E5) có thể dùng ngược lại làm tín hiệu tin cậy, rẻ (thêm 1 lượt suy luận) và không cần GT. Đây là phân tích, không phải cải tiến MAE.
 - **Hình đã có:** `docs/figures/e5_risk_coverage.png` (3 panel: val lỗi tương đối T0–T4, test MAE, test lỗi tương đối T0–T2).
+
+#### E10 — A11: Timestep t = 1 như paper
+
+- **Động lực:** paper ghi trích đặc trưng UNet ở t = 1, code dùng t = 0, không nhiễu. Cần biết khác biệt này có ảnh hưởng không.
+- **Phương pháp:** thay `extract_feat` bằng bản dùng t tùy ý; (a) chỉ đổi timestep embedding, (b) thêm nhiễu q_sample đúng lịch SD v1.5 (ᾱ₁ = 0.9983, generator riêng nên vẫn tất định). Kiểm tra t = 0 qua code mới khớp baseline. Toàn bộ val + test.
+- **Kết quả:** test 11.67 → 11.82 (p = 2e-6), có nhiễu 11.84 (p = 5e-4); val gần như không đổi (13.81, 13.82). Trung vị |Δpred| chỉ 0.06–0.10, lệch dồn vào vài ảnh đông (max 56).
+- **Bài học:** checkpoint được train theo code (t = 0), nên làm đúng như paper lại hơi tệ hơn. Khi tái lập, code là nguồn sự thật, nhưng điểm khác paper phải được kiểm chứng và ghi lại.
+
+#### E11 — A12: Độ bền với nhiễu ảnh
+
+- **Động lực:** kiểm tra thông điệp "mô hình giòn" (8.2) với các biến đổi ảnh thường gặp, ngoài độ phân giải và prompt.
+- **Phương pháp:** 300 ảnh test (seed 42), 6 loại nhiễu: blur σ=2, JPEG q=15, tối ×0.6, sáng ×1.4, thu nhỏ ½ rồi phóng lại, nhiễu Gaussian σ=15/255. Wilcoxon cặp với ảnh sạch.
+- **Kết quả:** MAE sạch 7.33. Blur 17.31 (bias −14.6, 33% ảnh lệch > 20%); nhiễu Gaussian 9.74 (bias +6.3); các loại còn lại 7.4–7.9, không có ý nghĩa (p ≥ 0.25).
+- **Phân tích:** blur gây đếm thiếu tăng theo độ đông (−4% → −20%), vì vật nhỏ nhòe vào nhau; nhiễu gây đếm thừa đều (+2 đến +4%).
+- **Bài học:** "giòn" cần nói chính xác: giòn với độ phân giải/zoom (E3), prompt (E5), blur và nhiễu; bền với nén, độ sáng và thu nhỏ vừa phải.
+
+#### E12 — A14b/E7b + A16: Gate mạnh hơn và trừ density prompt chung
+
+- **Động lực:** E7 chỉ cắt được nền vì (1) attention min-max theo cửa sổ, vật chiếm ưu thế luôn ≈ 1; (2) val không có ca lệch class nên chọn ngưỡng nhỏ.
+- **Phương pháp:** E7b dùng attention thô hoặc chuẩn hóa toàn ảnh làm gate; tập chọn = val + 400 ảnh **train** hỏi bằng class sai (GT = 0), nên không đụng test/FSC-147-S. A16: Σ max(0, den − α·den_objects) với prompt chung `objects`. Một lượt (class + `objects`) mỗi ảnh, lưu mọi ứng viên, chọn trên tập chọn, đọc test/S một lần.
+- **Kết quả:** chọn `img > 0.2`: S-v1 4.69 → 4.37, S-v2 5.99 → 5.39 nhưng test 11.70 (tệ hơn, p = 3e-4). A16 `sub0.25`: S-v1 3.70, S-v2 4.81 nhưng test 14.54, val 16.28. Không cấu hình nào thắng E7 trên cả hai phía.
+- **Phân tích:** pilot (100 ảnh val, phần lớn ít vật) hứa hẹn (`raw > 0.03`: val 2.85), nhưng toàn val ra 31.96: ảnh đông có vật nhỏ, attention thô mỗi pixel thấp nên bị cắt (bias nhóm GT > 300: −470 so với −178). Mẫu âm: số đếm prompt sai 22.2 → 19.9 với cấu hình chính.
+- **Bài học:** (1) pilot phải phủ cả ảnh đông, không chỉ lấy mẫu ngẫu nhiên nhỏ; (2) tín hiệu suy luận của model không tách được "vật đúng class" với "vật nổi bật", nên gate nào cũng là đánh đổi ảnh ít vật – ảnh đông. Hướng còn lại là train (B2).
 
 ### 8.5 Giao thức đánh giá chung (dùng cho phần Phương pháp của báo cáo)
 
