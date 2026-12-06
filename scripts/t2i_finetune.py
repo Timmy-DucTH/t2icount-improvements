@@ -122,8 +122,11 @@ class HardNegatives:
         return E.TF(img), z, c, E.make_mask(c), z.clone()
 
 
-def model_loss(model, batch, reg_loss_fn, rrc_fn, lam_neg, device="cuda", prompts_override=None, masks_override=None):
-    """Loss như train gốc (reg + 0.01·RRC×2) + lam_neg · |count| trung bình trên các mẫu có GT = 0."""
+def model_loss(model, batch, reg_loss_fn, rrc_fn, lam_neg, device="cuda", prompts_override=None, masks_override=None,
+               lam_pos=0.0):
+    """Loss như train gốc (reg + 0.01·RRC×2) + lam_neg · |count| trung bình trên các mẫu có GT = 0
+    + lam_pos · |count − GT| / (GT + 1) trên mẫu dương (B2 v2: loss gốc không phạt sai độ lớn số đếm ở mẫu dương,
+    nên chỉ phạt mẫu âm làm model đếm thiếu khắp nơi — notebook 10). Sai số tương đối để ảnh đông không lấn át."""
     imgs, dens, prompts, masks, amasks = batch
     imgs, gt = imgs.to(device), dens.to(device) * 60
     prompts = prompts_override or prompts
@@ -135,6 +138,10 @@ def model_loss(model, batch, reg_loss_fn, rrc_fn, lam_neg, device="cuda", prompt
     cnt = pred.flatten(1).sum(1) / 60
     neg = gt.flatten(1).sum(1) == 0
     lneg = cnt[neg].abs().mean() if neg.any() else cnt.sum() * 0
+    if lam_pos:
+        gcnt = gt.flatten(1).sum(1) / 60
+        lpos = ((cnt - gcnt).abs() / (gcnt + 1))[~neg].mean() if (~neg).any() else cnt.sum() * 0
+        loss = loss + lam_pos * lpos
     return loss + lam_neg * lneg, float(lneg)
 
 
