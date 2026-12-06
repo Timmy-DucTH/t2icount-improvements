@@ -33,7 +33,8 @@ T2ICount_project/
 │   ├── 09_A15_CARPK.ipynb             🔄 A15 CARPK (chéo miền) + gate E7/E7b
 │   ├── 10_B2_hard_negative_decoder.ipynb ✅ B2 fine-tune decoder với hard negative
 │   ├── 11_B3_prompt_tuning.ipynb      ✅ B3 học vector ngữ cảnh prompt (CoOp)
-│   └── 12_B2v2_count_loss.ipynb       🔄 B2 v2: thêm loss số đếm cho mẫu dương
+│   ├── 12_B2v2_count_loss.ipynb       🔄 B2 v2: thêm loss số đếm cho mẫu dương
+│   └── 13_B3v2_prompt_count_loss.ipynb 🔄 B3 v2: prompt tuning với loss số đếm
 ├── results/
 │   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
 ├── kaggle_outputs/                    ✅ KHÔNG commit (.gitignore): output tải từ Kaggle của các hướng cải tiến
@@ -54,7 +55,7 @@ T2ICount_project/
 │   ├── e7_pilot.py                    ✅ E7 pilot local: sim / attn có phân biệt prompt đúng–sai không
 │   ├── e7b_pilot.py                   ✅ E7b pilot local: attention thô / chuẩn hóa toàn ảnh
 │   ├── a7_a8_zoom.py                  🔄 A7/A8: chọn quy tắc zoom trên val, đọc test từ CSV notebook 08
-│   ├── t2i_finetune.py                ✅ B2/B3: loss gốc, hard negative, vector ngữ cảnh prompt; ô của notebook 10/11/12 sinh từ file này
+│   ├── t2i_finetune.py                ✅ B2/B3: loss gốc, hard negative, vector ngữ cảnh prompt; ô của notebook 10–13 sinh từ file này
 │   ├── d1_csv_figures.py              ✅ D1: hình từ CSV (không cần GPU)
 │   └── d1_density_maps.py             ✅ D1: density map (GPU local, đối chiếu số đếm với Kaggle)
 ├── demo/
@@ -101,6 +102,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A15 | CARPK (chéo miền) | 🔄 | Notebook 09 chờ slot GPU |
 | B2 | Fine-tune decoder với hard negative + loss số đếm cho mẫu âm | ❌ | Thẻ E15. Chặn được lỗi class gần nghĩa (số đếm 37.4 → 1.2) nhưng đếm thiếu khắp nơi: val 13.80 → 45.25 → chọn lại checkpoint gốc, test không chạy |
 | B2 v2 | B2 + loss số đếm tương đối cho mẫu dương | 🔄 | Notebook 12 chờ slot GPU Kaggle |
+| B3 v2 | B3 + loss số đếm (mẫu dương và mẫu âm, như B2 v2) | 🔄 | Notebook 13 chờ slot GPU Kaggle |
 | B3 | Prompt tuning (học 4 vector ngữ cảnh, model đóng băng) | ❌ | Thẻ E16. Train loss không giảm; val 13.80 → 14.43–15.65 → chọn lại baseline, test không chạy |
 | B1 | Đóng băng U-Net, train lại HSCM + Counter | ⬜ | Tùy chọn, chỉ làm nếu còn thời gian |
 | D1 | Phân tích lỗi và trực quan hóa density map | ✅ | 13 hình ở `docs/figures/` cho E0–E6 (`scripts/d1_csv_figures.py`, `scripts/d1_density_maps.py`) |
@@ -108,7 +110,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | D3 | Slide | ⬜ | |
 | D4 | Demo Gradio | ✅ | `demo/app.py`, chạy local. Kiểm tra qua API: phones `6894` ra 1.4 / 164.8 / 65.7 (T0 / T2 / stride 192), khớp Kaggle. fp32 0.62 s/ảnh trên RTX 4050; fp16 tự tắt khi GPU < 8 GB |
 
-**Việc tiếp theo:** chờ output notebook 08, 09, 12 (A7/A8/A13, A15, B2 v2), cập nhật 5.3 và mục 8; rồi D2 (báo cáo) / D3 (slide). 06/12: làm lại cả các hướng đã bỏ ngày 05/12 (A7, A8, A13, A15) theo yêu cầu, để có kết quả đầy đủ. **Không làm B4 (exemplar) và C (đổi backbone):** cả hai cần đổi kiến trúc và train lại toàn bộ (paper train 400 epoch trên RTX A6000), không có checkpoint để bắt đầu; chỉ ghi ở hướng phát triển.
+**Việc tiếp theo:** chờ output notebook 08, 09, 12, 13 (A7/A8/A13, A15, B2 v2, B3 v2), cập nhật 5.3 và mục 8; rồi D2 (báo cáo) / D3 (slide). 06/12: làm lại cả các hướng đã bỏ ngày 05/12 (A7, A8, A13, A15) theo yêu cầu, để có kết quả đầy đủ. **Không làm B4 (exemplar) và C (đổi backbone):** cả hai cần đổi kiến trúc và train lại toàn bộ (paper train 400 epoch trên RTX A6000), không có checkpoint để bắt đầu; chỉ ghi ở hướng phát triển.
 
 ---
 
@@ -132,6 +134,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A16 | Trừ density của prompt chung (`objects`) | E6: vật nổi bật được đếm với mọi prompt | Chỉ suy luận |
 | B2 | Fine-tune decoder với hard negative (class gần nghĩa, GT = 0) + loss số đếm | E6 + đọc code train: mẫu âm gốc là class ngẫu nhiên và loss không ép số đếm về 0 | Train nhẹ (~40 phút T4) |
 | B2 v2 | B2 + loss số đếm tương đối \|count − GT\| / (GT + 1) cho mẫu dương | B2: loss gốc không phạt sai độ lớn số đếm ở mẫu dương → đếm thiếu | Train nhẹ (~40 phút T4) |
+| B3 v2 | B3 + loss số đếm như B2 v2 | B3: train loss không giảm với loss gốc | Train nhẹ (~30 phút T4) |
 | B3 | Prompt tuning: học 4 vector ngữ cảnh trước tên class (CoOp) | E5: template viết tay đổi số đếm mạnh | Train nhẹ (~25 phút T4) |
 | A14 | Gate density map bằng sim map (decoder) / cross-attention (UNet) của chính model | E6: decoder đếm vật nổi bật bất kể prompt; hai bản đồ này có sẵn nhưng code đánh giá bỏ qua | Chỉ suy luận, 1 lượt như baseline |
 | B1 | Lưu sẵn đặc trưng của U-Net đã đóng băng, train lại HSCM + Counter | Thích nghi miền; thử lại siêu tham số của loss | Train nhẹ |
@@ -484,7 +487,7 @@ Nhận xét:
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
-- **06/12/2026** — Notebook 10 (B2) và 11 (B3) chạy xong trên Kaggle T4, cả hai chọn lại baseline trên val nên test không chạy. B2: số đếm class gần nghĩa 37.4 → 1.2 nhưng val 13.80 → 45.25 (đếm thiếu). B3: train loss không giảm, val 14.43–15.65. Viết notebook 12 (B2 v2: thêm `lam_pos · |count − GT| / (GT + 1)` cho mẫu dương, `scripts/t2i_finetune.py`), smoke test local, xếp hàng Kaggle. Đẩy lại 08 (bản đã vá ô 5d) và 09.
+- **06/12/2026** — Notebook 10 (B2) và 11 (B3) chạy xong trên Kaggle T4, cả hai chọn lại baseline trên val nên test không chạy. B2: số đếm class gần nghĩa 37.4 → 1.2 nhưng val 13.80 → 45.25 (đếm thiếu). B3: train loss không giảm, val 14.43–15.65. Viết notebook 13 (B3 v2: B3 + cùng loss số đếm). Viết notebook 12 (B2 v2: thêm `lam_pos · |count − GT| / (GT + 1)` cho mẫu dương, `scripts/t2i_finetune.py`), smoke test local, xếp hàng Kaggle. Đẩy lại 08 (bản đã vá ô 5d) và 09.
 - **06/12/2026** — Notebook 06 (A11 + A12) và 07 (E7b + A16) chạy xong trên Kaggle T4. A11: t = 1 tệ hơn nhẹ (test 11.82, p = 2e-6) → giữ t = 0. A12: blur σ=2 MAE 7.33 → 17.31, nhiễu σ=15 → 9.74; JPEG/sáng/tối/thu nhỏ không đổi có ý nghĩa. E7b/A16: không thắng E7, gate làm ảnh đông bị đếm thiếu. Viết và smoke test notebook 10 (B2) và 11 (B3), `scripts/t2i_finetune.py`; đẩy 08–11 lên Kaggle (chờ slot GPU). Ô 5d của notebook 06–11 lấy ảnh từ Kaggle dataset `hongonthi/fscd-147` vì link Drive bị giới hạn lượt tải.
 - **05/12/2026** — Chạy notebook 05 (E7) trên Kaggle T4: khớp baseline 0.0 cả 4 tập. Chọn attn > 0.15 trên val; test 11.62 (p = 1e-9), S-v1 4.53, S-v2 5.71. Đối chứng nhân ×0.992 cho test 11.51 → lợi ích chủ yếu là cắt density nền. Thêm hình `e7_theta_curve.png`.
 - **05/12/2026** — A6, A9, A10 (không cần GPU): A9 ngưỡng cosine 0.19 trên test; A6 bỏ 20% ảnh bất định nhất → lỗi tương đối 0.198 → 0.091; A10 thất bại (isotonic test 13.65). Pilot E7 local (293 ảnh): `sim_max` AUROC 0.94 val / 0.71 S-v1, gate pixel theo sim hại val, theo attn ≈ 0.2 hơi lợi. Push notebook 05 (E7) và 06 (A11 + A12), smoke test local trước khi push. Thêm `predict_maps`, `set_timestep` vào `scripts/t2i_eval.py` (t = 0 vẫn khớp baseline). Giải nén toàn bộ ảnh FSC-147 vào cache local.
@@ -572,6 +575,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E15 | 06/12 | B2: fine-tune decoder với hard negative | Không chạy test (chọn checkpoint gốc): val 13.80 → 45.25; số đếm class gần nghĩa 37.4 → 1.2 | ❌ chặn được class gần nghĩa nhưng đếm thiếu khắp nơi | `notebooks/10_B2_hard_negative_decoder.ipynb` → `kaggle_outputs/10_B2/`; code `scripts/t2i_finetune.py` |
 | E16 | 06/12 | B3: prompt tuning (CoOp) | Không chạy test (chọn baseline): val 14.43–15.65 | ❌ train loss không giảm | `notebooks/11_B3_prompt_tuning.ipynb` → `kaggle_outputs/11_B3/` |
 | E17 | 06/12 | B2 v2: B2 + loss số đếm cho mẫu dương | 🔄 chờ GPU | | `notebooks/12_B2v2_count_loss.ipynb` |
+| E18 | 06/12 | B3 v2: prompt tuning với loss số đếm | 🔄 chờ GPU | | `notebooks/13_B3v2_prompt_count_loss.ipynb` |
 
 ### 8.4 Thẻ thí nghiệm
 
