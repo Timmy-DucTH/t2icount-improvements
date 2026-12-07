@@ -59,7 +59,7 @@ T2ICount_project/
 │   ├── d1_csv_figures.py              ✅ D1: hình từ CSV (không cần GPU)
 │   └── d1_density_maps.py             ✅ D1: density map (GPU local, đối chiếu số đếm với Kaggle)
 ├── demo/
-│   └── app.py                         ✅ D4: demo Gradio (ảnh + class → số đếm + density map; tùy chọn template / stride / zoom / fp16)
+│   └── app.py                         ✅ D4: demo Gradio (ảnh + class → density map + số đếm của baseline và E1, E2, E3, E5, E7 cạnh nhau)
 └── docs/
     └── figures/                       ✅ PNG cho báo cáo / slide
 ```
@@ -108,7 +108,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | D1 | Phân tích lỗi và trực quan hóa density map | ✅ | 13 hình ở `docs/figures/` cho E0–E6 (`scripts/d1_csv_figures.py`, `scripts/d1_density_maps.py`) |
 | D2 | Báo cáo | ⬜ | |
 | D3 | Slide | ⬜ | |
-| D4 | Demo Gradio | ✅ | `demo/app.py`, chạy local. Kiểm tra qua API: phones `6894` ra 1.4 / 164.8 / 65.7 (T0 / T2 / stride 192), khớp Kaggle. fp32 0.62 s/ảnh trên RTX 4050; fp16 tự tắt khi GPU < 8 GB |
+| D4 | Demo Gradio | ✅ | `demo/app.py`, chạy local. 07/12: một lần bấm chạy baseline + E1, E2, E3, E5, E7 trên cùng ảnh, hiện density map và số đếm cạnh nhau, bảng so sánh (sai số nếu nhập GT, MAE test trong báo cáo). Kiểm tra qua API: phones `6894` ra 1.4 / 164.8 / 65.7 (T0 / T2 / stride 192), legos `7171` E7 801.9, khớp Kaggle. fp32 0.62 s/ảnh trên RTX 4050; fp16 tự tắt khi GPU < 8 GB |
 
 **Việc tiếp theo:** thứ tự chạy trên Kaggle (tối đa 2 phiên GPU cùng lúc): **12 (B2 v2) và 13 (B3 v2) trước**, 08 (A7/A8/A13) và 09 (A15) sau. 08, 09 đã nằm QUEUED hơn 3.5 giờ chiều 06/12 nên được hủy để nhường slot cho hai notebook train. Khi có output: cập nhật 5.3 và mục 8; rồi D2 (báo cáo) / D3 (slide). 06/12: làm lại cả các hướng đã bỏ ngày 05/12 (A7, A8, A13, A15) theo yêu cầu, để có kết quả đầy đủ. **Không làm B4 (exemplar) và C (đổi backbone):** cả hai cần đổi kiến trúc và train lại toàn bộ (paper train 400 epoch trên RTX A6000), không có checkpoint để bắt đầu; chỉ ghi ở hướng phát triển.
 
