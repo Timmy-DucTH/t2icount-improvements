@@ -29,7 +29,7 @@ T2ICount_project/
 │   ├── 05_E7_signal_gating.ipynb      ✅ A14/E7: lọc density bằng sim / attention của model (sinh từ scripts/t2i_eval.py)
 │   ├── 06_A11_A12_robustness_timestep.ipynb ✅ A12 độ bền với nhiễu ảnh + A11 timestep t = 1
 │   ├── 07_E7b_A16_raw_attn_contrast.ipynb ✅ E7b gate attention thô + tập chọn có mẫu âm; A16 trừ density prompt chung
-│   ├── 08_A7_A8_A13_zoom_offset.ipynb 🔄 A7/A8 zoom trên test + A13 dịch lưới cửa sổ
+│   ├── 08_A7_A8_A13_zoom_offset.ipynb ✅ A7/A8 zoom trên test + A13 dịch lưới cửa sổ
 │   ├── 09_A15_CARPK.ipynb             ✅ A15 CARPK (chéo miền) + gate E7/E7b
 │   ├── 10_B2_hard_negative_decoder.ipynb ✅ B2 fine-tune decoder với hard negative
 │   ├── 11_B3_prompt_tuning.ipynb      ✅ B3 học vector ngữ cảnh prompt (CoOp)
@@ -54,7 +54,7 @@ T2ICount_project/
 │   ├── a10_calibration.py             ✅ A10: hiệu chỉnh số đếm hậu kỳ (scale / isotonic)
 │   ├── e7_pilot.py                    ✅ E7 pilot local: sim / attn có phân biệt prompt đúng–sai không
 │   ├── e7b_pilot.py                   ✅ E7b pilot local: attention thô / chuẩn hóa toàn ảnh
-│   ├── a7_a8_zoom.py                  🔄 A7/A8: chọn quy tắc zoom trên val, đọc test từ CSV notebook 08
+│   ├── a7_a8_zoom.py                  ✅ A7/A8: chọn quy tắc zoom trên val, đọc test từ CSV notebook 08
 │   ├── t2i_finetune.py                ✅ B2/B3: loss gốc, hard negative, vector ngữ cảnh prompt; ô của notebook 10–13 sinh từ file này
 │   ├── d1_csv_figures.py              ✅ D1: hình từ CSV (không cần GPU)
 │   └── d1_density_maps.py             ✅ D1: density map (GPU local, đối chiếu số đếm với Kaggle)
@@ -98,7 +98,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A14 | Lọc density bằng sim map / cross-attention của model (E7) | ✅ | Chọn trên val: attn > 0.15. Test 11.67 → 11.62 (p = 1e-9), S-v1 4.69 → 4.53, S-v2 5.99 → 5.71 (p < 1e-11). Có ý nghĩa thống kê nhưng **rất nhỏ**: chỉ cắt density nền (trung vị 0.005% số đếm), nhân đều ×0.992 (chọn trên val) cho test 11.51. θ lớn giúp FSC-147-S tới −37% nhưng hại val/test. Xem 5.3 |
 | A14b | E7b: gate attention thô / chuẩn hóa toàn ảnh, tập chọn có mẫu âm | ❌ | Thẻ E12. Chọn `img > 0.2`: S-v1 4.37, S-v2 5.39 nhưng test 11.70 (tệ hơn); không thắng E7. Gate làm ảnh đông bị đếm thiếu |
 | A16 | Trừ density của prompt chung `objects` | ❌ | Thẻ E12. `sub0.25`: S-v1 3.70, S-v2 4.81 nhưng test 14.54, val 16.28 (p < 1e-18): xóa cả vật thật |
-| A7, A8, A13 | Zoom có điều kiện / median đa tỉ lệ; dịch lưới cửa sổ | 🔄 | Notebook 08: hủy lượt QUEUED để ưu tiên 12, 13; chạy lại sau. Phía val (`scripts/a7_a8_zoom.py`): A7 = E3 (val 12.40), A8 val 12.54 |
+| A7, A8, A13 | Zoom có điều kiện / median đa tỉ lệ; dịch lưới cửa sổ | ✅ | Thẻ E13. **A8 (median 3 tỉ lệ khi pred0 > 100): test 11.67 → 10.94 (p = 0.018)**, tốt nhất trên test của đồ án. A7 trùng E3 (test 11.50, p = 0.028). A13: không đổi (p > 0.7) |
 | A15 | CARPK (chéo miền) | ✅ | Thẻ E14. Tái lập 8.62 / 13.48 (paper 8.61 / 13.47). Gate E7 8.02 (p = 0.048) nhưng 277/459 ảnh tệ hơn |
 | B2 | Fine-tune decoder với hard negative + loss số đếm cho mẫu âm | ❌ | Thẻ E15. Chặn được lỗi class gần nghĩa (số đếm 37.4 → 1.2) nhưng đếm thiếu khắp nơi: val 13.80 → 45.25 → chọn lại checkpoint gốc, test không chạy |
 | B2 v2 | B2 + loss số đếm tương đối cho mẫu dương | ❌ | Notebook 12 (07/12): val 13.80 → 39.85, vẫn đếm thiếu khắp nơi; chọn lại checkpoint gốc |
@@ -110,7 +110,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | D3 | Slide | ⬜ | |
 | D4 | Demo Gradio | ✅ | `demo/app.py`, chạy local. 07/12: một lần bấm chạy baseline + E1, E2, E3, E5, E7 trên cùng ảnh, hiện density map và số đếm cạnh nhau, bảng so sánh (sai số nếu nhập GT, MAE test trong báo cáo). Kiểm tra qua API: phones `6894` ra 1.4 / 164.8 / 65.7 (T0 / T2 / stride 192), legos `7171` E7 801.9, khớp Kaggle. fp32 0.62 s/ảnh trên RTX 4050; fp16 tự tắt khi GPU < 8 GB |
 
-**Việc tiếp theo:** thứ tự chạy trên Kaggle (tối đa 2 phiên GPU cùng lúc): **12 (B2 v2) và 13 (B3 v2) trước**, 08 (A7/A8/A13) và 09 (A15) sau. 08, 09 đã nằm QUEUED hơn 3.5 giờ chiều 06/12 nên được hủy để nhường slot cho hai notebook train. Khi có output: cập nhật 5.3 và mục 8; rồi D2 (báo cáo) / D3 (slide). 06/12: làm lại cả các hướng đã bỏ ngày 05/12 (A7, A8, A13, A15) theo yêu cầu, để có kết quả đầy đủ. **Không làm B4 (exemplar) và C (đổi backbone):** cả hai cần đổi kiến trúc và train lại toàn bộ (paper train 400 epoch trên RTX A6000), không có checkpoint để bắt đầu; chỉ ghi ở hướng phát triển.
+**Việc tiếp theo:** 08 và 09 đã chạy xong (07/12). Còn chờ output B3 v2 (notebook 13), PR #2 (A5), #3 (B2 v2), #4 (B1); rồi D2 (báo cáo) / D3 (slide). 06/12: làm lại cả các hướng đã bỏ ngày 05/12 (A7, A8, A13, A15) theo yêu cầu, để có kết quả đầy đủ. **Không làm B4 (exemplar) và C (đổi backbone):** cả hai cần đổi kiến trúc và train lại toàn bộ (paper train 400 epoch trên RTX A6000), không có checkpoint để bắt đầu; chỉ ghi ở hướng phát triển.
 
 ---
 
@@ -491,6 +491,28 @@ Nhận xét:
 - Loss số đếm mẫu dương chỉ bớt đếm thiếu một chút: số đếm val vẫn chỉ còn ~10% GT ở mọi nhóm.
 - Mâu thuẫn chưa giải thích được: loss train cuối (TB 100 bước) là 0.168 so với 0.077 của B2, tức phần loss số đếm mẫu dương còn khoảng 0.09 (sai số tương đối ~9% trên crop train), nhưng trên ảnh val model đếm thiếu ~90%. Có thể là lệch giữa crop train (rescale ×[1, 2], ghép mosaic 224) và cửa sổ trượt 384 lúc đánh giá, hoặc một lỗi lưu/nạp decoder; chưa kiểm tra.
 
+#### A7 / A8 / A13 — Zoom có điều kiện, median đa tỉ lệ, dịch lưới cửa sổ (notebook 08, 07/12/2026) ✅
+
+Seed 42, fp32, Kaggle T4, stride 384. Output: `kaggle_outputs/08_A7_A8_A13/`. Sanity 30 ảnh test khớp baseline (lệch 0.0); offset 0 của A13 khớp baseline (lệch 0.0). Notebook 08 chỉ tính zoom ×1.5 / ×2 trên test cho ảnh pred0 > 50 (475 ảnh); quy tắc chọn trên val bằng `scripts/a7_a8_zoom.py` (val zoom lấy từ notebook 01), test chỉ đọc cấu hình đã chọn.
+
+| Quy tắc (chọn trên val trong từng họ) | MAE val | MAE test | RMSE test | Ảnh đổi / tốt hơn / tệ hơn (test) | Wilcoxon p (test) |
+|---|---:|---:|---:|---:|---:|
+| Baseline | 13.80 | 11.67 | 97.63 | | |
+| E3-384: zoom ×2 nếu pred0 > 200 (tham chiếu) | 12.40 | 11.57 | 94.75 | 67 / 42 / 25 | 0.048 |
+| A7: E3-384 thêm điều kiện d = log1p(T2) − log1p(T0) > −0.2 | 12.40 | 11.50 | 94.66 | 66 / 42 / 24 | 0.028 |
+| **A8: median {pred0, ×1.5, ×2} nếu pred0 > 100** | 12.54 | **10.94** | 96.93 | 171 / 97 / 74 | **0.018** |
+
+A13 (300 ảnh test, dịch lưới cửa sổ ngang): offset 0 / 96 / 192 / 288 px → MAE 7.33 / 7.31 / 7.32 / 7.34 (p = 0.72 / 0.74 / 0.83). Độ lệch tương đối giữa các offset: trung vị 0.3%, p95 4.3%.
+
+A8 theo nhóm GT trên test: GT ≤ 50 (741 ảnh) 4.96 → 4.79; 51–200 (393) 12.45 → 11.49, bias +3.7 → +2.5; > 200 (56) 95.0 → 88.5 nhưng bias −46.3 → −51.9. Bias toàn test +1.08 → +0.28. FSC-147-S gần như không bị ảnh hưởng (1 ảnh mỗi bản có pred0 > 100).
+
+Nhận xét:
+- **A8 là kết quả test tốt nhất của đồ án** (−0.73 MAE, −6.3%, p = 0.018), tốt hơn E7 (11.62) và E3 (11.57). Lấy median của 3 tỉ lệ thay vì tin một tỉ lệ: khi zoom giúp (vật nhỏ, ảnh đông) median nghiêng về ảnh phóng to; khi zoom làm đếm thừa thì median giữ gần pred0.
+- Thận trọng: val chọn A7/E3 tốt hơn A8 (12.40 so với 12.54), nên nếu chọn **một** cấu hình duy nhất trên val giữa các họ thì sẽ là A7, không phải A8. Ba họ đều được báo trên test; hiệu chỉnh Bonferroni cho 3 phép so sánh, p của A8 thành 0.053. Báo cáo nên ghi A8 là "kết quả tốt nhất trong các họ đã định trước", kèm cảnh báo này.
+- A7 (thêm tín hiệu bất đồng T2/T0) chọn δ = −0.2, gần như không lọc thêm (66 so với 67 ảnh đổi): tín hiệu prompt không giúp quyết định zoom.
+- Nhóm GT > 200 vẫn đếm thiếu và còn thiếu hơn với A8; MAE nhóm này giảm nhờ một số ảnh đếm thừa lớn được kéo về.
+- A13: số đếm gần như không phụ thuộc cách đặt lưới cửa sổ, khớp với E1 (stride 192 không giúp).
+
 #### A15 — CARPK: đánh giá chéo miền + gate E7/E7b (notebook 09, 07/12/2026) ✅
 
 Seed 42, fp32, Kaggle T4. Dữ liệu `huynhphucthinh/carpk-yolo` (459 ảnh test 1280×720, GT 2–188, TB 103.5 xe), prompt `cars`, cửa sổ 384 stride 384 như `test.py` nhánh CARPK. Output: `kaggle_outputs/09_A15_CARPK/`. Gate **không chọn lại trên CARPK**: E7 `attn>0.15` là cấu hình đã chọn trên val FSC-147; các ngưỡng khác chỉ để phân tích.
@@ -522,7 +544,9 @@ Nhận xét:
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
-- **07/12/2026** — Notebook 09 (A15 CARPK) chạy xong trên Kaggle T4 (lần đầu 08/09 lỗi ở ô 5b do Drive chặn tải checkpoint; vá ô 5b lấy checkpoint từ Kaggle dataset `hipinhththu/t2icount-ckpt`, kiểm md5). Baseline CARPK 8.62 / 13.48 khớp paper; gate E7 8.02 (p = 0.048), 277/459 ảnh tệ hơn. Notebook 08 đang chạy.
+- **07/12/2026** — Notebook 08 (A7/A8/A13) chạy xong trên Kaggle T4; chạy `scripts/a7_a8_zoom.py`. A8 median đa tỉ lệ: test 11.67 → 10.94 (p = 0.018), tốt nhất trên test, nhưng val chọn A7 (= E3, test 11.50). A13 dịch lưới: không đổi.
+
+- **07/12/2026** — Notebook 09 (A15 CARPK) chạy xong trên Kaggle T4 (lần đầu 08/09 lỗi ở ô 5b do Drive chặn tải checkpoint; vá ô 5b lấy checkpoint từ Kaggle dataset `hipinhththu/t2icount-ckpt`, kiểm md5). Baseline CARPK 8.62 / 13.48 khớp paper; gate E7 8.02 (p = 0.048), 277/459 ảnh tệ hơn. Notebook 08 chạy xong sau đó.
 
 - **07/12/2026** — Notebook 12 (B2 v2) chạy xong trên Kaggle T4: val 13.80 → 42.34 / 39.85 (bước 750 / 1500), số đếm class gần nghĩa 37.4 → 1.4–1.5; chọn lại checkpoint gốc, test không chạy. Vẫn đếm thiếu ~90% trên val dù loss train cho thấy đã fit số đếm trên crop. Notebook 13: ô 5b lấy `best_model_paper.pth` từ Kaggle Input trước, vì link Drive bị chặn do quá lượt tải.
 
@@ -590,6 +614,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
    - Train decoder với hard negative (E15) chặn được việc đếm class gần nghĩa (37 → 1) nhưng làm đếm thiếu khắp nơi, vì loss gốc không giữ độ lớn số đếm; prompt tuning (E16) không học được với loss gốc.
    - Độ bất đồng giữa các template báo được ảnh đáng ngờ (E8), nhưng mù với lỗi mà mọi template cùng mắc; hiệu chỉnh số đếm hậu kỳ thất bại (E9).
    - Mô hình **không phân biệt được class gần nghĩa** (hỏi "strawberries" trên ảnh táo vẫn đếm đủ) và ở ảnh ít vật thì **đếm vật nổi bật bất kể prompt** (E6). Đây là gốc chung của đếm thừa ở FSC-147-S.
+   - Gộp đa tỉ lệ bằng median (A8, E13) là cải tiến suy luận tốt nhất trên test (11.67 → 10.94, p = 0.018), nhưng không phải cấu hình val chọn khi so giữa các họ; dịch lưới cửa sổ (A13) không đổi gì. Tái lập CARPK khớp paper (E14).
 7. **Thông điệp chính:** T2ICount mạnh nhưng giòn với các thay đổi lúc suy luận (độ phân giải, prompt). Cải tiến không cần train lại là có giới hạn; cải tiến thật cần thích nghi lúc train (B1) hoặc cơ chế chống đếm ảo khi ít vật thể, ví dụ huấn luyện thêm với prompt sai → density 0 (gợi ý từ E6).
 
 ### 8.3 Dòng thời gian
@@ -609,7 +634,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E10 | 05–06/12 | A11: timestep t = 1 (như paper) | 11.82 (p = 2e-6); có nhiễu 11.84 | ❌ tệ hơn nhẹ; giữ t = 0 như code | `notebooks/06_A11_A12_robustness_timestep.ipynb` → `kaggle_outputs/06_A11_A12/` |
 | E11 | 05–06/12 | A12: độ bền với nhiễu ảnh (300 ảnh test) | Sạch 7.33; blur 17.31, nhiễu σ15 9.74 (p < 1e-6); JPEG, sáng/tối, thu nhỏ: không đổi có ý nghĩa | 🔍 giòn với blur và nhiễu, bền với phần còn lại | như E10 |
 | E12 | 05–06/12 | A14b/E7b: gate attention thô + tập chọn có mẫu âm; A16: trừ density prompt chung | E7b 11.70 (tệ hơn), S-v1 4.37; A16 14.54, S-v1 3.70 | ❌ không thắng E7; ảnh đông bị đếm thiếu | `notebooks/07_E7b_A16_raw_attn_contrast.ipynb` → `kaggle_outputs/07_E7b_A16/`; pilot `scripts/e7b_pilot.py` |
-| E13 | 06/12 | A7/A8: zoom có điều kiện / median đa tỉ lệ; A13: dịch lưới cửa sổ | 🔄 chạy sau 12, 13 | | `notebooks/08_A7_A8_A13_zoom_offset.ipynb` + `scripts/a7_a8_zoom.py` |
+| E13 | 06–07/12 | A7/A8: zoom có điều kiện / median đa tỉ lệ; A13: dịch lưới cửa sổ | A8 10.94 (p = 0.018); A7 11.50 (p = 0.028); A13 7.31–7.34 (p > 0.7) | ✅ A8 tốt nhất trên test, nhưng val chọn A7; A13 không đổi | `notebooks/08_A7_A8_A13_zoom_offset.ipynb` + `scripts/a7_a8_zoom.py` → `kaggle_outputs/08_A7_A8_A13/` |
 | E14 | 06–07/12 | A15: CARPK (chéo miền) + gate E7 | Baseline 8.62 / 13.48 (paper 8.61 / 13.47); E7 8.02 (p = 0.048), 277/459 ảnh tệ hơn | ✅ tái lập khớp; gate lợi nhỏ, không rõ ràng | `notebooks/09_A15_CARPK.ipynb` → `kaggle_outputs/09_A15_CARPK/` |
 | E15 | 06/12 | B2: fine-tune decoder với hard negative | Không chạy test (chọn checkpoint gốc): val 13.80 → 45.25; số đếm class gần nghĩa 37.4 → 1.2 | ❌ chặn được class gần nghĩa nhưng đếm thiếu khắp nơi | `notebooks/10_B2_hard_negative_decoder.ipynb` → `kaggle_outputs/10_B2/`; code `scripts/t2i_finetune.py` |
 | E16 | 06/12 | B3: prompt tuning (CoOp) | Không chạy test (chọn baseline): val 14.43–15.65 | ❌ train loss không giảm | `notebooks/11_B3_prompt_tuning.ipynb` → `kaggle_outputs/11_B3/` |
@@ -785,6 +810,15 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 - **Kết quả:** chọn `img > 0.2`: S-v1 4.69 → 4.37, S-v2 5.99 → 5.39 nhưng test 11.70 (tệ hơn, p = 3e-4). A16 `sub0.25`: S-v1 3.70, S-v2 4.81 nhưng test 14.54, val 16.28. Không cấu hình nào thắng E7 trên cả hai phía.
 - **Phân tích:** pilot (100 ảnh val, phần lớn ít vật) hứa hẹn (`raw > 0.03`: val 2.85), nhưng toàn val ra 31.96: ảnh đông có vật nhỏ, attention thô mỗi pixel thấp nên bị cắt (bias nhóm GT > 300: −470 so với −178). Mẫu âm: số đếm prompt sai 22.2 → 19.9 với cấu hình chính.
 - **Bài học:** (1) pilot phải phủ cả ảnh đông, không chỉ lấy mẫu ngẫu nhiên nhỏ; (2) tín hiệu suy luận của model không tách được "vật đúng class" với "vật nổi bật", nên gate nào cũng là đánh đổi ảnh ít vật – ảnh đông. Hướng còn lại là train (B2).
+
+#### E13 — A7 / A8 / A13: Zoom có điều kiện, median đa tỉ lệ, dịch lưới cửa sổ
+
+- **Động lực:** E3 cho thấy zoom giúp ảnh đông nhưng hại ảnh thưa và không chuyển được sang test; E1 cho thấy số đếm ít phụ thuộc cửa sổ chồng lấn.
+- **Phương pháp:** chỉ suy luận. A7 thêm điều kiện bất đồng prompt T2/T0 vào quyết định zoom; A8 lấy median số đếm ở ×1, ×1.5, ×2 khi pred0 > τ; A13 dịch lưới cửa sổ 96/192/288 px. Chọn τ, δ, cách gộp trên val, test chạy một lần.
+- **Kết quả:** A8 (median, τ = 100): test 10.94 (p = 0.018), 97 ảnh tốt hơn / 74 tệ hơn. A7 11.50 (p = 0.028), trùng E3. A13: không đổi (p > 0.7).
+- **Phân tích:** median bảo vệ khỏi tỉ lệ làm đếm thừa nhưng vẫn hưởng lợi khi zoom giúp; lợi chủ yếu ở nhóm GT 51–200. Val lại chọn A7 (12.40) hơn A8 (12.54), và Bonferroni cho 3 họ đưa p của A8 lên 0.053.
+- **Bài học:** gộp nhiều tỉ lệ ổn định hơn chọn một tỉ lệ theo ngưỡng; nhưng val 1286 ảnh vẫn quá nhỏ để chọn chắc chắn giữa các họ có MAE chênh nhau ~0.1.
+- **Hình đã có:** chưa có (CSV đủ để vẽ).
 
 #### E14 — A15: CARPK (đánh giá chéo miền)
 
