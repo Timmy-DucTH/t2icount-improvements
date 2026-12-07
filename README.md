@@ -34,7 +34,8 @@ T2ICount_project/
 │   ├── 10_B2_hard_negative_decoder.ipynb ✅ B2 fine-tune decoder với hard negative
 │   ├── 11_B3_prompt_tuning.ipynb      ✅ B3 học vector ngữ cảnh prompt (CoOp)
 │   ├── 12_B2v2_count_loss.ipynb       ❌ B2 v2: thêm loss số đếm cho mẫu dương
-│   └── 13_B3v2_prompt_count_loss.ipynb 🔄 B3 v2: prompt tuning với loss số đếm
+│   ├── 13_B3v2_prompt_count_loss.ipynb ❌ B3 v2: prompt tuning với loss số đếm
+│   └── 14_diag_B2v2.ipynb             🔄 kiểm tra B2 v2: số đếm theo đường train vs đường đánh giá
 ├── results/
 │   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
 ├── kaggle_outputs/                    ✅ KHÔNG commit (.gitignore): output tải từ Kaggle của các hướng cải tiến
@@ -102,7 +103,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A15 | CARPK (chéo miền) | 🔄 | Notebook 09: hủy lượt QUEUED để ưu tiên 12, 13; chạy lại sau |
 | B2 | Fine-tune decoder với hard negative + loss số đếm cho mẫu âm | ❌ | Thẻ E15. Chặn được lỗi class gần nghĩa (số đếm 37.4 → 1.2) nhưng đếm thiếu khắp nơi: val 13.80 → 45.25 → chọn lại checkpoint gốc, test không chạy |
 | B2 v2 | B2 + loss số đếm tương đối cho mẫu dương | ❌ | Notebook 12 (07/12): val 13.80 → 39.85, vẫn đếm thiếu khắp nơi; chọn lại checkpoint gốc |
-| B3 v2 | B3 + loss số đếm (mẫu dương và mẫu âm, như B2 v2) | 🔄 | Notebook 13: ưu tiên 2 trong hàng đợi Kaggle |
+| B3 v2 | B3 + loss số đếm (mẫu dương và mẫu âm, như B2 v2) | ❌ | Notebook 13 (07/12): val 14.43–17.36, đều tệ hơn baseline 13.80; chọn lại baseline |
 | B3 | Prompt tuning (học 4 vector ngữ cảnh, model đóng băng) | ❌ | Thẻ E16. Train loss không giảm; val 13.80 → 14.43–15.65 → chọn lại baseline, test không chạy |
 | B1 | Đóng băng U-Net, train lại HSCM + Counter | ⬜ | Tùy chọn, chỉ làm nếu còn thời gian |
 | D1 | Phân tích lỗi và trực quan hóa density map | ✅ | 13 hình ở `docs/figures/` cho E0–E6 (`scripts/d1_csv_figures.py`, `scripts/d1_density_maps.py`) |
@@ -474,6 +475,22 @@ Nhận xét:
 - Train loss **không giảm** (≈ 0.105 suốt 800 bước) dù vector ngữ cảnh đổi (‖Δctx‖ 0.9 → 2.1): loss gốc chủ yếu so hình dạng density, không nhắm số đếm, nên tối ưu prompt theo nó không kéo MAE xuống.
 - Riêng tiền tố "a photo of a" đã làm val tệ hơn (14.43), khớp E5.
 
+#### B3 v2 — Prompt tuning với loss số đếm (notebook 13, 07/12/2026) ❌
+
+Seed 42, Kaggle T4. Output: `kaggle_outputs/13_B3v2/`. Như B3 (4 vector ngữ cảnh, khởi tạo "a photo of a", mọi trọng số đóng băng, 800 bước, batch 2, AdamW lr 2e-3), loss thêm `lam_pos` = 1 và `lam_neg` = 0.02 như B2 v2.
+
+| | Baseline T0 | Bước 0 ("a photo of a") | 400 | 800 |
+|---|---|---|---|---|
+| MAE val | **13.80** | 14.43 | 17.36 | 15.68 |
+| Bias val | | −5.95 | −10.08 | −8.37 |
+| Ảnh tốt hơn / tệ hơn baseline | | 623 / 663 | 543 / 741 | 588 / 698 |
+
+Nhận xét:
+- Chọn baseline T0 → không thay đổi; test không chạy.
+- Khác B2/B2 v2, model **không** sụp số đếm: trung vị pred / pred baseline 0.994. Phần tệ đi chủ yếu ở ảnh đông: nhóm GT > 300 bias −208 (bước 0) → −249 (bước 800); nhóm GT ≤ 20 lại tốt hơn nhẹ (MAE baseline 3.24 → 3.03 ở bước 800).
+- Train loss dao động, không giảm rõ (TB mỗi 100 bước: 0.32, 0.53, 0.93, 0.45, 0.38, 0.32, 0.45, 0.29), vector ngữ cảnh vẫn đổi (‖Δctx‖ 0.8 → 2.5). Loss số đếm tương đối `/(GT + 1)` cho ảnh đông trọng số nhỏ, nên tối ưu theo nó không giữ được ảnh đông.
+- Cùng loss số đếm nhưng B3 v2 không đếm thiếu khắp nơi như B2 v2, nên cú sụp ~90% của B2 v2 gắn với việc train decoder chứ không phải với loss số đếm (notebook 14 kiểm tra).
+
 #### B2 v2 — B2 + loss số đếm cho mẫu dương (notebook 12, 07/12/2026) ❌
 
 Seed 42, Kaggle T4. Output: `kaggle_outputs/12_B2v2/`. Giống B2, thêm `lam_pos · |count − GT| / (GT + 1)` cho mẫu dương (`lam_pos` = 1).
@@ -504,6 +521,7 @@ Nhận xét:
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
 
+- **07/12/2026** — Notebook 13 (B3 v2) chạy xong trên Kaggle T4: val 14.43 / 17.36 / 15.68 (bước 0 / 400 / 800), đều tệ hơn baseline 13.80; chọn baseline, test không chạy. Không sụp số đếm như B2 v2 (trung vị pred / pred baseline 0.994), tệ đi chủ yếu ở ảnh GT > 300. Viết notebook 14 kiểm tra B2 v2.
 - **07/12/2026** — Notebook 12 (B2 v2) chạy xong trên Kaggle T4: val 13.80 → 42.34 / 39.85 (bước 750 / 1500), số đếm class gần nghĩa 37.4 → 1.4–1.5; chọn lại checkpoint gốc, test không chạy. Vẫn đếm thiếu ~90% trên val dù loss train cho thấy đã fit số đếm trên crop. Notebook 13: ô 5b lấy `best_model_paper.pth` từ Kaggle Input trước, vì link Drive bị chặn do quá lượt tải.
 
 - **06/12/2026** — Notebook 10 (B2) và 11 (B3) chạy xong trên Kaggle T4, cả hai chọn lại baseline trên val nên test không chạy. B2: số đếm class gần nghĩa 37.4 → 1.2 nhưng val 13.80 → 45.25 (đếm thiếu). B3: train loss không giảm, val 14.43–15.65. Viết notebook 13 (B3 v2: B3 + cùng loss số đếm). Viết notebook 12 (B2 v2: thêm `lam_pos · |count − GT| / (GT + 1)` cho mẫu dương, `scripts/t2i_finetune.py`), smoke test local, xếp hàng Kaggle. Đẩy lại 08 (bản đã vá ô 5d) và 09; cả hai nằm QUEUED > 3.5 giờ nên hủy, đổi thứ tự: 12, 13 trước, 08, 09 sau.
@@ -594,7 +612,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E15 | 06/12 | B2: fine-tune decoder với hard negative | Không chạy test (chọn checkpoint gốc): val 13.80 → 45.25; số đếm class gần nghĩa 37.4 → 1.2 | ❌ chặn được class gần nghĩa nhưng đếm thiếu khắp nơi | `notebooks/10_B2_hard_negative_decoder.ipynb` → `kaggle_outputs/10_B2/`; code `scripts/t2i_finetune.py` |
 | E16 | 06/12 | B3: prompt tuning (CoOp) | Không chạy test (chọn baseline): val 14.43–15.65 | ❌ train loss không giảm | `notebooks/11_B3_prompt_tuning.ipynb` → `kaggle_outputs/11_B3/` |
 | E17 | 06–07/12 | B2 v2: B2 + loss số đếm cho mẫu dương | Không chạy test (chọn checkpoint gốc): val 13.80 → 39.85; số đếm class gần nghĩa 37.4 → 1.5 | ❌ vẫn đếm thiếu ~90% trên val dù fit số đếm trên crop train | `notebooks/12_B2v2_count_loss.ipynb` → `kaggle_outputs/12_B2v2/` |
-| E18 | 06/12 | B3 v2: prompt tuning với loss số đếm | 🔄 chờ GPU | | `notebooks/13_B3v2_prompt_count_loss.ipynb` |
+| E18 | 06–07/12 | B3 v2: prompt tuning với loss số đếm | Không chạy test (chọn baseline): val 14.43 / 17.36 / 15.68 (bước 0 / 400 / 800) | ❌ ảnh đông bị đếm thiếu thêm; không sụp số đếm như B2 v2 | `notebooks/13_B3v2_prompt_count_loss.ipynb` → `kaggle_outputs/13_B3v2/` |
 
 ### 8.4 Thẻ thí nghiệm
 
@@ -786,6 +804,13 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 - **Phương pháp:** như B2, thêm `|count − GT| / (GT + 1)` cho mẫu dương (`lam_pos` = 1); cùng giao thức chọn.
 - **Kết quả:** val 42.34 (bước 750), 39.85 (1500); số đếm class gần nghĩa 1.4–1.5. Bias val chỉ giảm ~10% so với B2. Chọn bước 0, test không chạy.
 - **Bài học:** thêm loss số đếm mẫu dương không đủ. Loss trên crop train cho thấy model đã fit số đếm (~9% sai số tương đối) nhưng vẫn đếm thiếu ~90% trên val, nên nguyên nhân có thể nằm ở lệch train/đánh giá chứ không chỉ ở thiết kế loss; cần kiểm tra trước khi thử thêm.
+
+#### E18 — B3 v2: Prompt tuning với loss số đếm
+
+- **Động lực:** B3 không học được vì loss gốc không nhắm số đếm; thêm loss số đếm tường minh như B2 v2.
+- **Phương pháp:** như B3 (4 vector ngữ cảnh, model đóng băng, 800 bước), loss gốc + `|count − GT| / (GT + 1)` cho mẫu dương + 0.02·|count| cho mẫu âm.
+- **Kết quả:** val 14.43 (bước 0), 17.36 (400), 15.68 (800), đều tệ hơn baseline 13.80. Tệ đi chủ yếu ở ảnh GT > 300; ảnh ít vật tốt hơn nhẹ. Chọn baseline, test không chạy.
+- **Bài học:** học prompt không đủ sức sửa số đếm; sai số tương đối làm ảnh đông gần như không có trọng số. Cùng loss nhưng không sụp số đếm, nên lỗi đếm thiếu ~90% của B2 v2 nằm ở phía train decoder.
 
 ### 8.5 Giao thức đánh giá chung (dùng cho phần Phương pháp của báo cáo)
 
