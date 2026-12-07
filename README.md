@@ -35,6 +35,7 @@ T2ICount_project/
 │   ├── 11_B3_prompt_tuning.ipynb      ✅ B3 học vector ngữ cảnh prompt (CoOp)
 │   ├── 12_B2v2_count_loss.ipynb       ❌ B2 v2: thêm loss số đếm cho mẫu dương
 │   ├── 13_B3v2_prompt_count_loss.ipynb 🔄 B3 v2: prompt tuning với loss số đếm
+│   ├── 16_A5_fruit_crossdomain.ipynb ✅ A5: đánh giá chéo miền trên tập trái cây
 │   └── 17_demo_kaggle.ipynb           ✅ D4: chạy demo trên Kaggle T4, link public (phiên tương tác)
 ├── results/
 │   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
@@ -46,6 +47,7 @@ T2ICount_project/
 │   ├── 06_A11_A12/                    ✅ output notebook 06 + file log
 │   ├── 07_E7b_A16/                    ✅ output notebook 07 + file log
 │   ├── 10_B2/, 11_B3/                 ✅ output notebook 10, 11 + file log (có file `.pt` trọng số: không commit)
+│   ├── 16_A5/                        ✅ output notebook 16 + file log
 │   └── a10_calibration.csv            ✅ từ scripts/a10_calibration.py
 ├── scripts/                           ✅ code chạy local
 │   ├── t2i_eval.py                    ✅ module suy luận (= ô 7 notebook 02 + predict_maps, set_timestep); ô t2i_eval.py của notebook 05/06 sinh từ file này
@@ -90,7 +92,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A2 | Prompt engineering / prompt ensemble | ✅ | Chọn T2 "a photo of a number of {cls}": test −0.31 MAE (p = 0.09), nhưng FSC-147-S tệ hơn rõ (p < 0.01). Xem 5.3 |
 | A3 | Test-time augmentation, fp16 | ✅ | Adaptive zoom: val −1.43 MAE nhưng test chỉ −0.10 (p = 0.13). Lật ngang −0.12 val. fp16 nhanh 2.6× nhưng NaN 179/300 ảnh → **đã sửa** (bản vá (e) ô 4). Chạy lại trên T4 (05/12): 0 NaN, MAE 17.979 so với 17.978 (fp32), nhanh 2.8× |
 | A4 | Đánh giá độ nhạy với text (class không có trong ảnh) | ✅ | Thẻ E6. Near đếm như prompt đúng, far bị loại (test p = 9e-136); FSC-147-S: prompt sai gần như không giảm số đếm. Đã lọc 3 cặp đồng nghĩa ở S-v1. Xem 5.3 |
-| A5 | Đánh giá chéo miền trên tập trái cây | ⬜ | |
+| A5 | Đánh giá chéo miền trên tập trái cây | ✅ | E20. 147 cặp trên 134 ảnh; MAE 4.47, RMSE 9.79, bias +4.21. |
 | A6 | Độ bất đồng giữa các template làm điểm bất định | ✅ | Thẻ E8. Phân tích: Spearman(bất đồng, lỗi tương đối) 0.60 val / 0.46 test; bỏ 20% ảnh bất định nhất: lỗi tương đối test 0.198 → 0.091. Không bắt được lỗi mà mọi template cùng mắc (markers `1123`) |
 | A9 | Độ nhạy text theo khoảng cách ngữ nghĩa | ✅ | Mở rộng E6. Test: tỉ lệ trung vị vượt 0.5 tại cosine ≈ 0.19 (CI 95% 0.18–0.22); S-v1 không có ngưỡng (≈ 1 ở mọi mức) |
 | A10 | Hiệu chỉnh số đếm hậu kỳ (khớp trên val) | ❌ | Scale khi pred > τ: hệ số tối ưu trên val luôn 1.00; isotonic: test 11.67 → 13.65 (tệ hơn, p ≈ 0). Bias theo GT, không theo pred |
@@ -532,6 +534,28 @@ Nhận xét:
 - Gate attention thô lại cho thấy đánh đổi như E7b: ngưỡng nhỏ có lợi, từ `raw>0.025` trở lên đếm thiếu nặng (xe nhỏ nhìn từ drone có attention thô mỗi pixel thấp, giống ảnh đông ở E12).
 - Cấu hình E7b chính (`img>0.2`, min-max toàn ảnh) chưa được tính trong notebook 09; không chạy lại vì không đổi kết luận.
 
+#### A5 — Đánh giá chéo miền trên ảnh trái cây (notebook 16, 07/12/2026)
+
+Split `val` của [Fruit Detection YOLO](https://www.kaggle.com/datasets/itsmeaman03/fruit-detection-yolo) có 134 ảnh, 9 lớp, 311 bounding box và 147 cặp ảnh–lớp có GT ≥ 1. Mỗi lượt suy luận dùng toàn bộ ảnh và tên lớp làm prompt. GT là số bounding box của lớp mục tiêu. Lần chạy tham chiếu dùng Kaggle T4 x2, seed 42, fp32, stride 384, chunk 4 và ảnh resize về chiều cao 384 px, giữ tỉ lệ.
+
+| Chỉ số | Giá trị |
+|---|---:|
+| MAE / RMSE | 4.47 / 9.79 |
+| Bias (dự đoán − GT) | +4.21 |
+| Cặp đếm thừa | 120/147 (81.6%) |
+| MAE nếu luôn đoán 1 quả | 1.12 |
+| MAE lớp dứa | 24.39 |
+| Tỉ trọng tổng sai số tuyệt đối của lớp dứa | 51.9% |
+| MAE khi bỏ lớp dứa | 2.37 |
+
+- **Lớp trùng với FSC-147:** train có `bananas`, `oranges`; val có `kiwis`, `peaches`; test có `apples`. `avocados`, `guavas`, `mangoes` và `pineapples` vắng mặt trong cả ba split.
+- **Ca sai lớn nhất:** `mixed_14.jpg`, prompt `bananas`, GT 1, dự đoán 45.56. Đây là một trong 8 ảnh có nhiều lớp; ca này phù hợp với hiện tượng đếm vật nổi bật ngoài lớp được hỏi quan sát ở E6.
+- **Giới hạn của tập đánh giá:** GT trung vị 1, với 107/147 cặp có GT bằng 1 hoặc 2; FSC-147 có ít nhất 7 vật thể được đánh dấu mỗi ảnh. Mốc luôn đoán 1 hưởng lợi từ phân bố này.
+
+Để chạy lại, gắn bản v1 của `hongonthi/fscd-147` và `itsmeaman03/fruit-detection-yolo` trong Kaggle Input. Notebook đọc ảnh và nhãn từ `/kaggle/input`. Sanity check 30 ảnh FSC-147 test khớp baseline (độ lệch lớn nhất 0.0000).
+
+Notebook: [16_A5_fruit_crossdomain.ipynb](notebooks/16_A5_fruit_crossdomain.ipynb). Output tại `/kaggle/working/results/A5/`; lưu bản tải về trong `kaggle_outputs/16_A5/`.
+
 ### Những điểm code gốc khác paper (cần nêu trong báo cáo)
 
 - Paper ghi trích đặc trưng ở timestep **t = 1**, còn code dùng **t = 0** và không thêm nhiễu (`models/reg_model.py`). Vì vậy suy luận hoàn toàn tất định.
@@ -544,6 +568,8 @@ Nhận xét:
 ## 6. Nhật ký thay đổi
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
+
+- **07/12/2026** — Quang Phúc — Đánh giá A5 trên 147 cặp ảnh–lớp; MAE 4.47, RMSE 9.79, bias +4.21.
 
 - **07/12/2026** — Notebook 08 (A7/A8/A13) chạy xong trên Kaggle T4; chạy `scripts/a7_a8_zoom.py`. A8 median đa tỉ lệ: test 11.67 → 10.94 (p = 0.018), tốt nhất trên test, nhưng val chọn A7 (= E3, test 11.50). A13 dịch lưới: không đổi.
 
@@ -616,6 +642,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
    - Độ bất đồng giữa các template báo được ảnh đáng ngờ (E8), nhưng mù với lỗi mà mọi template cùng mắc; hiệu chỉnh số đếm hậu kỳ thất bại (E9).
    - Mô hình **không phân biệt được class gần nghĩa** (hỏi "strawberries" trên ảnh táo vẫn đếm đủ) và ở ảnh ít vật thì **đếm vật nổi bật bất kể prompt** (E6). Đây là gốc chung của đếm thừa ở FSC-147-S.
    - Gộp đa tỉ lệ bằng median (A8, E13) là cải tiến suy luận tốt nhất trên test (11.67 → 10.94, p = 0.018), nhưng không phải cấu hình val chọn khi so giữa các họ; dịch lưới cửa sổ (A13) không đổi gì. Tái lập CARPK khớp paper (E14).
+   - Đánh giá chéo miền trên trái cây (E20) cho thấy đếm thừa ở 120/147 cặp, với MAE 4.47 so với 1.12 của mốc luôn đoán 1 trên tập có GT thấp.
 7. **Thông điệp chính:** T2ICount mạnh nhưng giòn với các thay đổi lúc suy luận (độ phân giải, prompt). Cải tiến không cần train lại là có giới hạn; cải tiến thật cần thích nghi lúc train (B1) hoặc cơ chế chống đếm ảo khi ít vật thể, ví dụ huấn luyện thêm với prompt sai → density 0 (gợi ý từ E6).
 
 ### 8.3 Dòng thời gian
@@ -641,6 +668,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E16 | 06/12 | B3: prompt tuning (CoOp) | Không chạy test (chọn baseline): val 14.43–15.65 | ❌ train loss không giảm | `notebooks/11_B3_prompt_tuning.ipynb` → `kaggle_outputs/11_B3/` |
 | E17 | 06–07/12 | B2 v2: B2 + loss số đếm cho mẫu dương | Không chạy test (chọn checkpoint gốc): val 13.80 → 39.85; số đếm class gần nghĩa 37.4 → 1.5 | ❌ vẫn đếm thiếu ~90% trên val dù fit số đếm trên crop train | `notebooks/12_B2v2_count_loss.ipynb` → `kaggle_outputs/12_B2v2/` |
 | E18 | 06/12 | B3 v2: prompt tuning với loss số đếm | 🔄 chờ GPU | | `notebooks/13_B3v2_prompt_count_loss.ipynb` |
+| E20 | 07/12 | A5: đánh giá chéo miền trên tập trái cây | Fruit Detection YOLO val: MAE 4.47, RMSE 9.79, bias +4.21 | 🔍 đếm thừa ở 120/147 cặp | `notebooks/16_A5_fruit_crossdomain.ipynb` → `kaggle_outputs/16_A5/` |
 
 ### 8.4 Thẻ thí nghiệm
 
@@ -850,6 +878,15 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 - **Phương pháp:** như B2, thêm `|count − GT| / (GT + 1)` cho mẫu dương (`lam_pos` = 1); cùng giao thức chọn.
 - **Kết quả:** val 42.34 (bước 750), 39.85 (1500); số đếm class gần nghĩa 1.4–1.5. Bias val chỉ giảm ~10% so với B2. Chọn bước 0, test không chạy.
 - **Bài học:** thêm loss số đếm mẫu dương không đủ. Loss trên crop train cho thấy model đã fit số đếm (~9% sai số tương đối) nhưng vẫn đếm thiếu ~90% trên val, nên nguyên nhân có thể nằm ở lệch train/đánh giá chứ không chỉ ở thiết kế loss; cần kiểm tra trước khi thử thêm.
+
+#### E20 — A5: Đánh giá chéo miền trên tập trái cây
+
+- **Động lực:** đo khả năng đếm theo tên lớp khi chuyển sang ảnh trái cây có nhãn từ một dataset khác.
+- **Phương pháp:** dùng checkpoint baseline, seed 42, fp32; trên split val, mỗi cặp ảnh–lớp có GT ≥ 1 dùng một prompt tên lớp và GT bằng số bbox.
+- **Kết quả:** 147 cặp trên 134 ảnh. MAE 4.47, RMSE 9.79, bias +4.21; 120/147 cặp bị đếm thừa, mốc luôn đoán 1 đạt MAE 1.12.
+- **Phân tích:** dứa có MAE 24.39, chiếm 51.9% tổng sai số tuyệt đối; bỏ dứa còn MAE 2.37. Ca sai nhất là `mixed_14.jpg` với prompt `bananas`, GT 1, dự đoán 45.56, phù hợp với quan sát từ E6.
+- **Bài học:** GT trung vị 1 giúp mốc hằng số rất mạnh trên split này. Phạm vi kết luận giới hạn ở các cặp lớp có mặt trong ảnh; năm lớp đã xuất hiện trong một split của FSC-147.
+- **Hình đã có:** `a5_examples.png`, minh họa các cặp sai nhiều nhất và một cặp dự đoán gần đúng, kèm bbox lớp mục tiêu.
 
 ### 8.5 Giao thức đánh giá chung (dùng cho phần Phương pháp của báo cáo)
 
