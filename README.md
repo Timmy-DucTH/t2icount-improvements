@@ -30,7 +30,7 @@ T2ICount_project/
 │   ├── 06_A11_A12_robustness_timestep.ipynb ✅ A12 độ bền với nhiễu ảnh + A11 timestep t = 1
 │   ├── 07_E7b_A16_raw_attn_contrast.ipynb ✅ E7b gate attention thô + tập chọn có mẫu âm; A16 trừ density prompt chung
 │   ├── 08_A7_A8_A13_zoom_offset.ipynb 🔄 A7/A8 zoom trên test + A13 dịch lưới cửa sổ
-│   ├── 09_A15_CARPK.ipynb             🔄 A15 CARPK (chéo miền) + gate E7/E7b
+│   ├── 09_A15_CARPK.ipynb             ✅ A15 CARPK (chéo miền) + gate E7/E7b
 │   ├── 10_B2_hard_negative_decoder.ipynb ✅ B2 fine-tune decoder với hard negative
 │   ├── 11_B3_prompt_tuning.ipynb      ✅ B3 học vector ngữ cảnh prompt (CoOp)
 │   ├── 12_B2v2_count_loss.ipynb       ❌ B2 v2: thêm loss số đếm cho mẫu dương
@@ -99,7 +99,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | A14b | E7b: gate attention thô / chuẩn hóa toàn ảnh, tập chọn có mẫu âm | ❌ | Thẻ E12. Chọn `img > 0.2`: S-v1 4.37, S-v2 5.39 nhưng test 11.70 (tệ hơn); không thắng E7. Gate làm ảnh đông bị đếm thiếu |
 | A16 | Trừ density của prompt chung `objects` | ❌ | Thẻ E12. `sub0.25`: S-v1 3.70, S-v2 4.81 nhưng test 14.54, val 16.28 (p < 1e-18): xóa cả vật thật |
 | A7, A8, A13 | Zoom có điều kiện / median đa tỉ lệ; dịch lưới cửa sổ | 🔄 | Notebook 08: hủy lượt QUEUED để ưu tiên 12, 13; chạy lại sau. Phía val (`scripts/a7_a8_zoom.py`): A7 = E3 (val 12.40), A8 val 12.54 |
-| A15 | CARPK (chéo miền) | 🔄 | Notebook 09: hủy lượt QUEUED để ưu tiên 12, 13; chạy lại sau |
+| A15 | CARPK (chéo miền) | ✅ | Thẻ E14. Tái lập 8.62 / 13.48 (paper 8.61 / 13.47). Gate E7 8.02 (p = 0.048) nhưng 277/459 ảnh tệ hơn |
 | B2 | Fine-tune decoder với hard negative + loss số đếm cho mẫu âm | ❌ | Thẻ E15. Chặn được lỗi class gần nghĩa (số đếm 37.4 → 1.2) nhưng đếm thiếu khắp nơi: val 13.80 → 45.25 → chọn lại checkpoint gốc, test không chạy |
 | B2 v2 | B2 + loss số đếm tương đối cho mẫu dương | ❌ | Notebook 12 (07/12): val 13.80 → 39.85, vẫn đếm thiếu khắp nơi; chọn lại checkpoint gốc |
 | B3 v2 | B3 + loss số đếm (mẫu dương và mẫu âm, như B2 v2) | 🔄 | Notebook 13: ưu tiên 2 trong hàng đợi Kaggle |
@@ -201,7 +201,7 @@ Cấu hình: checkpoint chính thức `best_model_paper.pth`, seed 42, stride 38
 | FSC-147 test | 11.76 | 97.86 | README repo / paper Bảng 1 | 11.67 | 97.63 |
 | FSC-147-S v1 (196 ảnh) | 4.69 | 8.06 | paper Bảng 2 | 4.69 | 8.06 |
 | FSC-147-S v2 (230 ảnh) | 5.99 | 10.55 | README repo | 5.99 | 10.55 |
-| CARPK | 8.61 | 13.47 | paper Bảng 3 | chưa chạy | chưa chạy |
+| CARPK (459 ảnh test) | 8.61 | 13.47 | paper Bảng 3 | 8.62 | 13.48 |
 
 Chênh lệch nhỏ ở val/test nhiều khả năng do khác phiên bản thư viện (paper dùng torch 1.11, transformers 4.19.2).
 
@@ -491,6 +491,24 @@ Nhận xét:
 - Loss số đếm mẫu dương chỉ bớt đếm thiếu một chút: số đếm val vẫn chỉ còn ~10% GT ở mọi nhóm.
 - Mâu thuẫn chưa giải thích được: loss train cuối (TB 100 bước) là 0.168 so với 0.077 của B2, tức phần loss số đếm mẫu dương còn khoảng 0.09 (sai số tương đối ~9% trên crop train), nhưng trên ảnh val model đếm thiếu ~90%. Có thể là lệch giữa crop train (rescale ×[1, 2], ghép mosaic 224) và cửa sổ trượt 384 lúc đánh giá, hoặc một lỗi lưu/nạp decoder; chưa kiểm tra.
 
+#### A15 — CARPK: đánh giá chéo miền + gate E7/E7b (notebook 09, 07/12/2026) ✅
+
+Seed 42, fp32, Kaggle T4. Dữ liệu `huynhphucthinh/carpk-yolo` (459 ảnh test 1280×720, GT 2–188, TB 103.5 xe), prompt `cars`, cửa sổ 384 stride 384 như `test.py` nhánh CARPK. Output: `kaggle_outputs/09_A15_CARPK/`. Gate **không chọn lại trên CARPK**: E7 `attn>0.15` là cấu hình đã chọn trên val FSC-147; các ngưỡng khác chỉ để phân tích.
+
+| Cấu hình | MAE | RMSE | bias | Tốt hơn / tệ hơn / hòa | Wilcoxon p |
+|---|---:|---:|---:|---:|---:|
+| Baseline (công bố 8.61 / 13.47) | **8.62** | **13.48** | −0.28 | | |
+| E7 `attn>0.15` (chọn trên val FSC-147) | 8.02 | 11.85 | −0.95 | 152 / 277 / 30 | 0.048 |
+| `attn>0.2` (phân tích) | 7.58 | 10.88 | −1.71 | 152 / 307 / 0 | 0.005 |
+| `raw>0.015` (phân tích) | 7.04 | 10.24 | −2.27 | 148 / 274 / 37 | 0.61 |
+| `raw>0.03` (phân tích) | 18.99 | 24.41 | −18.70 | | 7e-36 |
+
+Nhận xét:
+- **Tái lập khớp paper** (lệch 0.01 MAE / RMSE): ô CARPK ở bảng 5.1 đã điền.
+- E7 giảm MAE 7% và RMSE 12%, p = 0.048 (sát ngưỡng). Nhưng **đa số ảnh tệ hơn nhẹ** (277 so với 152): gate chỉ cắt 0.65% tổng số đếm, kéo bias từ −0.28 xuống −0.95; MAE giảm nhờ một số ảnh đếm thừa nhiều được sửa mạnh. Không nên gọi là cải tiến rõ ràng, chỉ là "giữ được, có lợi nhỏ" khi chuyển miền.
+- Gate attention thô lại cho thấy đánh đổi như E7b: ngưỡng nhỏ có lợi, từ `raw>0.025` trở lên đếm thiếu nặng (xe nhỏ nhìn từ drone có attention thô mỗi pixel thấp, giống ảnh đông ở E12).
+- Cấu hình E7b chính (`img>0.2`, min-max toàn ảnh) chưa được tính trong notebook 09; không chạy lại vì không đổi kết luận.
+
 ### Những điểm code gốc khác paper (cần nêu trong báo cáo)
 
 - Paper ghi trích đặc trưng ở timestep **t = 1**, còn code dùng **t = 0** và không thêm nhiễu (`models/reg_model.py`). Vì vậy suy luận hoàn toàn tất định.
@@ -503,6 +521,8 @@ Nhận xét:
 ## 6. Nhật ký thay đổi
 
 Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — kết quả hoặc file liên quan`.
+
+- **07/12/2026** — Notebook 09 (A15 CARPK) chạy xong trên Kaggle T4 (lần đầu 08/09 lỗi ở ô 5b do Drive chặn tải checkpoint; vá ô 5b lấy checkpoint từ Kaggle dataset `hipinhththu/t2icount-ckpt`, kiểm md5). Baseline CARPK 8.62 / 13.48 khớp paper; gate E7 8.02 (p = 0.048), 277/459 ảnh tệ hơn. Notebook 08 đang chạy.
 
 - **07/12/2026** — Notebook 12 (B2 v2) chạy xong trên Kaggle T4: val 13.80 → 42.34 / 39.85 (bước 750 / 1500), số đếm class gần nghĩa 37.4 → 1.4–1.5; chọn lại checkpoint gốc, test không chạy. Vẫn đếm thiếu ~90% trên val dù loss train cho thấy đã fit số đếm trên crop. Notebook 13: ô 5b lấy `best_model_paper.pth` từ Kaggle Input trước, vì link Drive bị chặn do quá lượt tải.
 
@@ -590,7 +610,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E11 | 05–06/12 | A12: độ bền với nhiễu ảnh (300 ảnh test) | Sạch 7.33; blur 17.31, nhiễu σ15 9.74 (p < 1e-6); JPEG, sáng/tối, thu nhỏ: không đổi có ý nghĩa | 🔍 giòn với blur và nhiễu, bền với phần còn lại | như E10 |
 | E12 | 05–06/12 | A14b/E7b: gate attention thô + tập chọn có mẫu âm; A16: trừ density prompt chung | E7b 11.70 (tệ hơn), S-v1 4.37; A16 14.54, S-v1 3.70 | ❌ không thắng E7; ảnh đông bị đếm thiếu | `notebooks/07_E7b_A16_raw_attn_contrast.ipynb` → `kaggle_outputs/07_E7b_A16/`; pilot `scripts/e7b_pilot.py` |
 | E13 | 06/12 | A7/A8: zoom có điều kiện / median đa tỉ lệ; A13: dịch lưới cửa sổ | 🔄 chạy sau 12, 13 | | `notebooks/08_A7_A8_A13_zoom_offset.ipynb` + `scripts/a7_a8_zoom.py` |
-| E14 | 06/12 | A15: CARPK | 🔄 chạy sau 12, 13 | | `notebooks/09_A15_CARPK.ipynb` |
+| E14 | 06–07/12 | A15: CARPK (chéo miền) + gate E7 | Baseline 8.62 / 13.48 (paper 8.61 / 13.47); E7 8.02 (p = 0.048), 277/459 ảnh tệ hơn | ✅ tái lập khớp; gate lợi nhỏ, không rõ ràng | `notebooks/09_A15_CARPK.ipynb` → `kaggle_outputs/09_A15_CARPK/` |
 | E15 | 06/12 | B2: fine-tune decoder với hard negative | Không chạy test (chọn checkpoint gốc): val 13.80 → 45.25; số đếm class gần nghĩa 37.4 → 1.2 | ❌ chặn được class gần nghĩa nhưng đếm thiếu khắp nơi | `notebooks/10_B2_hard_negative_decoder.ipynb` → `kaggle_outputs/10_B2/`; code `scripts/t2i_finetune.py` |
 | E16 | 06/12 | B3: prompt tuning (CoOp) | Không chạy test (chọn baseline): val 14.43–15.65 | ❌ train loss không giảm | `notebooks/11_B3_prompt_tuning.ipynb` → `kaggle_outputs/11_B3/` |
 | E17 | 06–07/12 | B2 v2: B2 + loss số đếm cho mẫu dương | Không chạy test (chọn checkpoint gốc): val 13.80 → 39.85; số đếm class gần nghĩa 37.4 → 1.5 | ❌ vẫn đếm thiếu ~90% trên val dù fit số đếm trên crop train | `notebooks/12_B2v2_count_loss.ipynb` → `kaggle_outputs/12_B2v2/` |
@@ -765,6 +785,15 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 - **Kết quả:** chọn `img > 0.2`: S-v1 4.69 → 4.37, S-v2 5.99 → 5.39 nhưng test 11.70 (tệ hơn, p = 3e-4). A16 `sub0.25`: S-v1 3.70, S-v2 4.81 nhưng test 14.54, val 16.28. Không cấu hình nào thắng E7 trên cả hai phía.
 - **Phân tích:** pilot (100 ảnh val, phần lớn ít vật) hứa hẹn (`raw > 0.03`: val 2.85), nhưng toàn val ra 31.96: ảnh đông có vật nhỏ, attention thô mỗi pixel thấp nên bị cắt (bias nhóm GT > 300: −470 so với −178). Mẫu âm: số đếm prompt sai 22.2 → 19.9 với cấu hình chính.
 - **Bài học:** (1) pilot phải phủ cả ảnh đông, không chỉ lấy mẫu ngẫu nhiên nhỏ; (2) tín hiệu suy luận của model không tách được "vật đúng class" với "vật nổi bật", nên gate nào cũng là đánh đổi ảnh ít vật – ảnh đông. Hướng còn lại là train (B2).
+
+#### E14 — A15: CARPK (đánh giá chéo miền)
+
+- **Động lực:** paper báo CARPK (Bảng 3) nhưng nhóm chưa tái lập; kiểm tra gate E7 có giữ khi sang miền khác hẳn (ảnh drone, 1 class, ~100 xe/ảnh).
+- **Phương pháp:** chỉ suy luận, thiết lập như `test.py` nhánh CARPK; áp nguyên cấu hình E7 đã chọn trên val FSC-147, không chọn lại trên CARPK.
+- **Kết quả:** baseline 8.62 / 13.48, khớp paper (8.61 / 13.47). E7: 8.02 / 11.85 (p = 0.048), nhưng 277/459 ảnh tệ hơn, 152 tốt hơn.
+- **Phân tích:** gate cắt 0.65% số đếm; lợi ích MAE đến từ vài ảnh đếm thừa nhiều. Ngưỡng attention thô cao làm đếm thiếu nặng (xe nhỏ), lặp lại đánh đổi ở E12.
+- **Bài học:** tái lập được cả FSC-147 lẫn CARPK; cải tiến suy luận chuyển miền được nhưng hiệu quả nhỏ và không đều giữa các ảnh.
+- **Hình đã có:** chưa có (CSV đủ để vẽ đường MAE theo ngưỡng).
 
 #### E15 — B2: Fine-tune decoder với hard negative
 
