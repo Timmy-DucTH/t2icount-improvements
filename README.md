@@ -35,6 +35,7 @@ T2ICount_project/
 │   ├── 11_B3_prompt_tuning.ipynb      ✅ B3 học vector ngữ cảnh prompt (CoOp)
 │   ├── 12_B2v2_count_loss.ipynb       ❌ B2 v2: thêm loss số đếm cho mẫu dương
 │   ├── 13_B3v2_prompt_count_loss.ipynb 🔄 B3 v2: prompt tuning với loss số đếm
+│   ├── 15_B1_frozen_backbone.ipynb   ✅ B1: fine-tune HSCM + Counter với backbone đóng băng
 │   └── 17_demo_kaggle.ipynb           ✅ D4: chạy demo trên Kaggle T4, link public (phiên tương tác)
 ├── results/
 │   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
@@ -46,6 +47,7 @@ T2ICount_project/
 │   ├── 06_A11_A12/                    ✅ output notebook 06 + file log
 │   ├── 07_E7b_A16/                    ✅ output notebook 07 + file log
 │   ├── 10_B2/, 11_B3/                 ✅ output notebook 10, 11 + file log (có file `.pt` trọng số: không commit)
+│   ├── 15_B1/                         ✅ CSV, cấu hình và trọng số Decoder từ notebook 15
 │   └── a10_calibration.csv            ✅ từ scripts/a10_calibration.py
 ├── scripts/                           ✅ code chạy local
 │   ├── t2i_eval.py                    ✅ module suy luận (= ô 7 notebook 02 + predict_maps, set_timestep); ô t2i_eval.py của notebook 05/06 sinh từ file này
@@ -75,7 +77,7 @@ Quy ước:
 
 ## 2. Tiến độ
 
-Cập nhật lần cuối: **06/12/2026**
+Cập nhật lần cuối: **07/12/2026**
 
 Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc thất bại (ghi lý do)
 
@@ -105,7 +107,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | B2 v2 | B2 + loss số đếm tương đối cho mẫu dương | ❌ | Notebook 12 (07/12): val 13.80 → 39.85, vẫn đếm thiếu khắp nơi; chọn lại checkpoint gốc |
 | B3 v2 | B3 + loss số đếm (mẫu dương và mẫu âm, như B2 v2) | 🔄 | Notebook 13: ưu tiên 2 trong hàng đợi Kaggle |
 | B3 | Prompt tuning (học 4 vector ngữ cảnh, model đóng băng) | ❌ | Thẻ E16. Train loss không giảm; val 13.80 → 14.43–15.65 → chọn lại baseline, test không chạy |
-| B1 | Đóng băng U-Net, train lại HSCM + Counter | ⬜ | Tùy chọn, chỉ làm nếu còn thời gian |
+| B1 | Đóng băng backbone, fine-tune HSCM + Counter | ✅ | Thẻ E19. Lượt có CSV: MAE FSC-147-S v1/v2 giảm 28.7% / 28.6%. FSC-147 test 11.67 → 11.30 (p = 0.924). Xem 5.3 |
 | D1 | Phân tích lỗi và trực quan hóa density map | ✅ | 13 hình ở `docs/figures/` cho E0–E6 (`scripts/d1_csv_figures.py`, `scripts/d1_density_maps.py`) |
 | D2 | Báo cáo | ⬜ | |
 | D3 | Slide | ⬜ | |
@@ -138,7 +140,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | B3 v2 | B3 + loss số đếm như B2 v2 | B3: train loss không giảm với loss gốc | Train nhẹ (~30 phút T4) |
 | B3 | Prompt tuning: học 4 vector ngữ cảnh trước tên class (CoOp) | E5: template viết tay đổi số đếm mạnh | Train nhẹ (~25 phút T4) |
 | A14 | Gate density map bằng sim map (decoder) / cross-attention (UNet) của chính model | E6: decoder đếm vật nổi bật bất kể prompt; hai bản đồ này có sẵn nhưng code đánh giá bỏ qua | Chỉ suy luận, 1 lượt như baseline |
-| B1 | Lưu sẵn đặc trưng của U-Net đã đóng băng, train lại HSCM + Counter | Thích nghi miền; thử lại siêu tham số của loss | Train nhẹ |
+| B1 | Cache đầu vào Decoder từ backbone đã đóng băng, fine-tune HSCM + Counter với hai trọng số RRC | Kiểm tra liệu fine-tune Decoder có giảm sai số ở tập ít vật thể | 512 crop train, 3 epoch mỗi cấu hình |
 | B4 | Thêm exemplar (vài box mẫu) vào mô hình | Hướng few-shot | Đổi kiến trúc + train lại: chỉ ghi ở mục hướng phát triển |
 | C | Thay backbone (SD 2.1/SDXL), train lại toàn bộ | Paper train 400 epoch trên RTX A6000 | Chỉ ghi ở mục hướng phát triển |
 
@@ -160,6 +162,11 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
    - tạo `/kaggle/working/t2i_eval.py`, module suy luận và đánh giá dùng chung cho mọi hướng;
    - chạy baseline và ghi kết quả vào `/kaggle/working/results/baseline/`.
 3. Tải output về: baseline (notebook 00) đặt vào `results/baseline/`; các notebook khác đặt vào `kaggle_outputs/<NN_mã hướng>/` (không commit), kèm file log.
+
+**Chạy B1 trên Kaggle**
+
+- Import [notebook 15](notebooks/15_B1_frozen_backbone.ipynb), bật GPU T4 và Internet rồi chạy từ trên xuống. Gắn `hipinhththu/t2icount-ckpt`, `hongonthi/fscd-147` và `xuncngng/fsc147-0` trong Kaggle Input. Notebook kiểm MD5 checkpoint và đọc ảnh/density map từ Input.
+- Tải kết quả từ `/kaggle/working/results/B1/<run_id>/` về `kaggle_outputs/15_B1/`. `final_config.json` ghi tên checkpoint Decoder đã chọn. Khi nạp lại, khởi tạo mô hình bằng checkpoint paper rồi nạp trọng số đó vào `model.decoder` nếu có. Giá trị `null` nghĩa là chọn epoch 0.
 
 **Chạy local (hình D1, demo D4)** — cần GPU ~6 GB, checkpoint và ảnh tải sẵn (xem 8.6):
 1. Clone repo gốc, vá bằng ô 5 notebook 00 (đặt `REPO` = đường dẫn local).
@@ -532,6 +539,55 @@ Nhận xét:
 - Gate attention thô lại cho thấy đánh đổi như E7b: ngưỡng nhỏ có lợi, từ `raw>0.025` trở lên đếm thiếu nặng (xe nhỏ nhìn từ drone có attention thô mỗi pixel thấp, giống ảnh đông ở E12).
 - Cấu hình E7b chính (`img>0.2`, min-max toàn ảnh) chưa được tính trong notebook 09; không chạy lại vì không đổi kết luận.
 
+#### B1 — Fine-tune HSCM + Counter với backbone đóng băng (notebook 15, 06/12/2026)
+
+Khởi tạo từ checkpoint paper và chỉ cập nhật `model.decoder` (HSCM + Counter). Cache đầu vào Decoder theo 512 crop cố định ở fp32, batch size 1, AdamW, learning rate 1e-5, seed 42. Fine-tune 3 epoch mỗi cấu hình với loss hồi quy density và trọng số RRC 0.01 hoặc 0.00.
+
+Loại ảnh FSC-147-S v1/v2 khỏi tập train, nguồn mosaic và tập con 256 ảnh validation dùng để chọn checkpoint B1. Checkpoint paper có lịch sử huấn luyện riêng. Chọn theo MAE trên tập con validation, dùng RMSE để phân hạng khi hòa. Baseline của đồ án vẫn là checkpoint gốc.
+
+| Ứng viên trên 256 ảnh chọn | MAE | RMSE |
+|---|---:|---:|
+| Checkpoint gốc (epoch 0) | 13.33 | **44.02** |
+| B1 RRC = 0.01, epoch 1 | **12.90** | 45.37 |
+| B1 RRC = 0.00, epoch 1 | 13.20 | 45.52 |
+
+**Lượt chính có CSV** (`51f2c56a2ca0`) chọn RRC = 0.01 ở epoch 1. So với epoch 0, MAE trên tập chọn giảm 0.43 và RMSE tăng từ 44.02 lên 45.37. Val đầy đủ chứa 256 ảnh dùng để chọn checkpoint.
+
+| Tập | n | MAE baseline → B1 | RMSE baseline → B1 | Tốt hơn / tệ hơn / hòa | Wilcoxon p |
+|---|---:|---:|---:|---:|---:|
+| FSC-147 val | 1286 | 13.80 → 14.33 | 58.92 → 63.04 | 630 / 654 / 2 | 0.405 |
+| FSC-147 test | 1190 | 11.67 → 11.30 | 97.63 → 97.71 | 596 / 591 / 3 | 0.924 |
+| FSC-147-S v1 | 196 | 4.69 → 3.35 | 8.06 → 6.19 | 149 / 46 / 1 | 1.07e-14 |
+| FSC-147-S v2 | 230 | 5.99 → 4.28 | 10.55 → 8.34 | 181 / 48 / 1 | 5.82e-20 |
+
+**Hai lượt cùng seed 42.** Lượt lặp có output trong notebook chọn RRC = 0.00 ở epoch 1 (MAE chọn 12.93, RMSE 45.42). Theo thứ tự lượt lặp / lượt chính, MAE S-v1 là **3.24 / 3.35**, S-v2 **4.12 / 4.28**, test **11.33 / 11.30** (Wilcoxon **p = 0.52 / 0.92**). Cả hai lượt giảm MAE trên FSC-147-S và có MAE val cao hơn checkpoint gốc. Train trên GPU không tái lập chính xác giữa hai lượt dù cùng seed và mã cấu hình. RRC được chọn có thể thay đổi giữa các lượt. Cần thêm seed để kiểm tra độ ổn định ngoài seed 42.
+
+**Chẩn đoán từ lượt chính.** Các bảng dưới đây dùng CSV từng ảnh của lượt RRC = 0.01. Bias = dự đoán − GT. Đếm thiếu khi dự đoán < GT.
+
+| Tập | MAE gốc → B1 | Bias gốc → B1 | Tỉ lệ đếm thiếu gốc → B1 trên FSC-147-S |
+|---|---:|---:|---:|
+| FSC-147 val | 13.80 → 14.33 | -4.86 → -7.60 | — |
+| FSC-147 test | 11.67 → 11.30 | +1.08 → -0.49 | — |
+| FSC-147-S v1 | 4.69 → 3.35 | +4.19 → +2.47 | 13.8% → 27.0% |
+| FSC-147-S v2 | 5.99 → 4.28 | +5.59 → +3.64 | 11.7% → 23.5% |
+
+Trên **1030 ảnh val ngoài tập chọn**, MAE 13.92 → 14.69, RMSE 62.07 → 66.71 và bias -5.23 → -7.93.
+
+| Tập | Nhóm GT | n | MAE gốc → B1 | Bias gốc → B1 |
+|---|---|---:|---:|---:|
+| FSC-147 val | ≤10 | 149 | 2.54 → 2.15 | +2.21 → +1.80 |
+| FSC-147 val | 11–50 | 751 | 4.35 → 3.97 | +1.95 → +1.14 |
+| FSC-147 val | 51–200 | 313 | 13.99 → 14.44 | -0.92 → -3.93 |
+| FSC-147 val | >200 | 73 | 133.22 → 145.35 | -106.15 → -132.45 |
+| FSC-147 test | ≤10 | 60 | 1.06 → 1.05 | +0.23 → +0.09 |
+| FSC-147 test | 11–50 | 681 | 5.30 → 4.80 | +3.52 → +2.99 |
+| FSC-147 test | 51–200 | 393 | 12.45 → 12.24 | +3.73 → +2.83 |
+| FSC-147 test | >200 | 56 | 95.03 → 94.71 | -46.31 → -66.73 |
+
+Nhân đều dự đoán gốc ×0.7 cho MAE 3.33 / 4.20 trên S-v1/v2, so với 3.35 / 4.28 của B1 trong gói. Trên FSC-147 test, ×0.7 cho MAE 21.95, còn B1 là 11.30 (Wilcoxon p = 0.924 so với checkpoint gốc). Trên S-v1/v2, bias dương giảm và tỷ lệ đếm thiếu gần gấp đôi. Bias giảm ở mọi nhóm GT trên val/test và nhóm GT > 200 đếm thiếu sâu hơn. Các số này cho thấy B1 có xu hướng giảm số đếm. Một hệ số cố định ×0.7 cho kết quả rất khác trên test. Cần dự đoán từng ảnh của lượt RRC = 0.00 để kiểm tra trực tiếp cơ chế trên lượt hiển thị trong notebook, và cần thêm seed để đánh giá độ ổn định.
+
+`ObjectCount` có khoảng 25% mẫu âm (prompt lớp khác, density bằng 0). Việc B2 đếm thiếu mạnh khi dùng mẫu âm là lý do nên kiểm tra giả thuyết này bằng ablation. Hai lượt B1 đều dùng 512 ảnh train, một crop cố định mỗi ảnh và 256 ảnh chọn checkpoint, với seed 42.
+
 ### Những điểm code gốc khác paper (cần nêu trong báo cáo)
 
 - Paper ghi trích đặc trưng ở timestep **t = 1**, còn code dùng **t = 0** và không thêm nhiễu (`models/reg_model.py`). Vì vậy suy luận hoàn toàn tất định.
@@ -548,6 +604,8 @@ Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — k
 - **07/12/2026** — Notebook 08 (A7/A8/A13) chạy xong trên Kaggle T4; chạy `scripts/a7_a8_zoom.py`. A8 median đa tỉ lệ: test 11.67 → 10.94 (p = 0.018), tốt nhất trên test, nhưng val chọn A7 (= E3, test 11.50). A13 dịch lưới: không đổi.
 
 - **07/12/2026** — Notebook 09 (A15 CARPK) chạy xong trên Kaggle T4 (lần đầu 08/09 lỗi ở ô 5b do Drive chặn tải checkpoint; vá ô 5b lấy checkpoint từ Kaggle dataset `hipinhththu/t2icount-ckpt`, kiểm md5). Baseline CARPK 8.62 / 13.48 khớp paper; gate E7 8.02 (p = 0.048), 277/459 ảnh tệ hơn. Notebook 08 chạy xong sau đó.
+
+- **07/12/2026** — Bổ sung notebook 15 (B1). Dùng lượt RRC = 0.01 có CSV từng ảnh làm kết quả chính: MAE FSC-147-S v1/v2 3.35 / 4.28, test 11.30 (p = 0.924).
 
 - **07/12/2026** — Notebook 12 (B2 v2) chạy xong trên Kaggle T4: val 13.80 → 42.34 / 39.85 (bước 750 / 1500), số đếm class gần nghĩa 37.4 → 1.4–1.5; chọn lại checkpoint gốc, test không chạy. Vẫn đếm thiếu ~90% trên val dù loss train cho thấy đã fit số đếm trên crop. Notebook 13: ô 5b lấy `best_model_paper.pth` từ Kaggle Input trước, vì link Drive bị chặn do quá lượt tải.
 
@@ -616,6 +674,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
    - Độ bất đồng giữa các template báo được ảnh đáng ngờ (E8), nhưng mù với lỗi mà mọi template cùng mắc; hiệu chỉnh số đếm hậu kỳ thất bại (E9).
    - Mô hình **không phân biệt được class gần nghĩa** (hỏi "strawberries" trên ảnh táo vẫn đếm đủ) và ở ảnh ít vật thì **đếm vật nổi bật bất kể prompt** (E6). Đây là gốc chung của đếm thừa ở FSC-147-S.
    - Gộp đa tỉ lệ bằng median (A8, E13) là cải tiến suy luận tốt nhất trên test (11.67 → 10.94, p = 0.018), nhưng không phải cấu hình val chọn khi so giữa các họ; dịch lưới cửa sổ (A13) không đổi gì. Tái lập CARPK khớp paper (E14).
+   - Fine-tune decoder (B1, E19) giảm khoảng 29–31% MAE trên FSC-147-S qua hai lượt cùng seed (p < 1e-13), val tệ hơn và FSC-147 test chưa có thay đổi có ý nghĩa (p = 0.92 / 0.52). Cần kiểm tra thêm với nhiều seed.
 7. **Thông điệp chính:** T2ICount mạnh nhưng giòn với các thay đổi lúc suy luận (độ phân giải, prompt). Cải tiến không cần train lại là có giới hạn; cải tiến thật cần thích nghi lúc train (B1) hoặc cơ chế chống đếm ảo khi ít vật thể, ví dụ huấn luyện thêm với prompt sai → density 0 (gợi ý từ E6).
 
 ### 8.3 Dòng thời gian
@@ -641,6 +700,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E16 | 06/12 | B3: prompt tuning (CoOp) | Không chạy test (chọn baseline): val 14.43–15.65 | ❌ train loss không giảm | `notebooks/11_B3_prompt_tuning.ipynb` → `kaggle_outputs/11_B3/` |
 | E17 | 06–07/12 | B2 v2: B2 + loss số đếm cho mẫu dương | Không chạy test (chọn checkpoint gốc): val 13.80 → 39.85; số đếm class gần nghĩa 37.4 → 1.5 | ❌ vẫn đếm thiếu ~90% trên val dù fit số đếm trên crop train | `notebooks/12_B2v2_count_loss.ipynb` → `kaggle_outputs/12_B2v2/` |
 | E18 | 06/12 | B3 v2: prompt tuning với loss số đếm | 🔄 chờ GPU | | `notebooks/13_B3v2_prompt_count_loss.ipynb` |
+| E19 | 06/12 | B1: fine-tune HSCM + Counter, đóng băng backbone | Lượt có CSV: FSC-147-S v1/v2 3.35 / 4.28, test 11.30 (p = 0.924) | ✅ trên FSC-147-S, chưa có ý nghĩa trên test | `notebooks/15_B1_frozen_backbone.ipynb` → `kaggle_outputs/15_B1/` |
 
 ### 8.4 Thẻ thí nghiệm
 
@@ -851,6 +911,16 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 - **Kết quả:** val 42.34 (bước 750), 39.85 (1500); số đếm class gần nghĩa 1.4–1.5. Bias val chỉ giảm ~10% so với B2. Chọn bước 0, test không chạy.
 - **Bài học:** thêm loss số đếm mẫu dương không đủ. Loss trên crop train cho thấy model đã fit số đếm (~9% sai số tương đối) nhưng vẫn đếm thiếu ~90% trên val, nên nguyên nhân có thể nằm ở lệch train/đánh giá chứ không chỉ ở thiết kế loss; cần kiểm tra trước khi thử thêm.
 
+#### E19 — B1 — Fine-tune HSCM + Counter với backbone đóng băng
+
+- **Động lực:** Kiểm tra liệu chỉ cập nhật HSCM + Counter có giảm sai số trên ảnh ít vật thể của FSC-147-S.
+- **Phương pháp:** Cache fp32 đầu vào Decoder từ backbone đóng băng, dùng 512 crop FSC-147 train. Chọn RRC và epoch trên 256 ảnh validation sau khi loại ảnh trùng với FSC-147-S khỏi nguồn train, mosaic và tập chọn.
+- **Kết quả:** Lượt chính có CSV chọn RRC = 0.01, epoch 1. FSC-147-S v1/v2 đạt MAE 3.35 / 4.28 (Wilcoxon p = 1.07e-14 / 5.82e-20), test 11.30 (p = 0.924). B1 có xu hướng đếm ít đi: bias giảm ở mọi nhóm GT trên val/test, và tỷ lệ đếm thiếu trên S-v1 tăng từ 13.8% lên 27.0%.
+- **Phân tích:** Val ngoài tập chọn có MAE 13.92 → 14.69. Hai lượt cùng seed 42 (lặp / chính) cho MAE S-v1 3.24 / 3.35, S-v2 4.12 / 4.28 và test 11.33 / 11.30 (p = 0.52 / 0.92). Cả hai lượt giảm MAE trên FSC-147-S.
+- **Bài học:** Xem cả bias và phân bố lỗi theo GT để đánh giá phần cải thiện trên ảnh ít vật. Cần thêm seed để kiểm tra độ ổn định của kết quả.
+- **Hình đã có:** Phần đối chiếu hiện trình bày bằng bảng trong mục 5.3.
+- **Hạn chế:** 512 ảnh train, một crop cố định mỗi ảnh, 256 ảnh chọn checkpoint. Hai lượt dùng cùng seed nhưng train trên GPU không tái lập chính xác và cấu hình được chọn đổi từ RRC = 0.00 sang 0.01 giữa hai lượt. CSV từng ảnh hiện có cho lượt RRC = 0.01.
+
 ### 8.5 Giao thức đánh giá chung (dùng cho phần Phương pháp của báo cáo)
 
 - **Chọn trên val, test chạy một lần.** Mọi siêu tham số (stride, scale, τ, template, cách gộp) chọn theo MAE val. Test và FSC-147-S chỉ chạy một lần với cấu hình đã chọn.
@@ -876,11 +946,11 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 3. Phương pháp T2ICount: tóm tắt kiến trúc (8.2 ý 2).
 4. Tái lập: môi trường, vấn đề tương thích, kết quả (E0), khác biệt code – paper.
 5. Phân tích lỗi baseline (5.2).
-6. Các hướng cải tiến: mỗi hướng một tiểu mục theo thẻ E1–E5 (động lực → phương pháp → kết quả → phân tích).
+6. Các hướng cải tiến: mỗi hướng một tiểu mục theo thẻ E1–E5 và E19/B1 (động lực → phương pháp → kết quả → phân tích).
 7. Phân tích độ nhạy với text (E6 + A9): thiết kế class sai near / random / far, kết quả, ngưỡng cosine ≈ 0.19, lỗi chọn cặp đồng nghĩa và cách xử lý. Độ bất đồng giữa template làm tín hiệu tin cậy (E8). Hiệu chỉnh hậu kỳ thất bại (E9).
 8. Giao thức đánh giá (8.5).
-9. Thảo luận: thông điệp chính (8.2 ý 7), hạn chế (overfit val, kích thước val nhỏ ở ảnh đông, chỉ suy luận, FSC-147 một class mỗi ảnh).
-10. Kết luận và hướng phát triển (B1, C, cơ chế chống đếm ảo).
+9. Thảo luận: thông điệp chính (8.2 ý 7), hạn chế (overfit val, kích thước val nhỏ ở ảnh đông, B1 mới chạy một seed, FSC-147 một class mỗi ảnh).
+10. Kết luận và hướng phát triển (đánh giá B1 với nhiều seed, C, cơ chế chống đếm ảo).
 
 **Slide (~12–15 trang):**
 1. Tiêu đề.
