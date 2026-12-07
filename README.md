@@ -34,7 +34,8 @@ T2ICount_project/
 │   ├── 10_B2_hard_negative_decoder.ipynb ✅ B2 fine-tune decoder với hard negative
 │   ├── 11_B3_prompt_tuning.ipynb      ✅ B3 học vector ngữ cảnh prompt (CoOp)
 │   ├── 12_B2v2_count_loss.ipynb       ❌ B2 v2: thêm loss số đếm cho mẫu dương
-│   └── 13_B3v2_prompt_count_loss.ipynb 🔄 B3 v2: prompt tuning với loss số đếm
+│   ├── 13_B3v2_prompt_count_loss.ipynb 🔄 B3 v2: prompt tuning với loss số đếm
+│   └── 17_demo_kaggle.ipynb           ✅ D4: chạy demo trên Kaggle T4, link public (phiên tương tác)
 ├── results/
 │   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
 ├── kaggle_outputs/                    ✅ KHÔNG commit (.gitignore): output tải từ Kaggle của các hướng cải tiến
@@ -59,7 +60,7 @@ T2ICount_project/
 │   ├── d1_csv_figures.py              ✅ D1: hình từ CSV (không cần GPU)
 │   └── d1_density_maps.py             ✅ D1: density map (GPU local, đối chiếu số đếm với Kaggle)
 ├── demo/
-│   └── app.py                         ✅ D4: demo Gradio (ảnh + class → density map + số đếm của baseline và E1, E2, E3, E5, E7 cạnh nhau)
+│   └── app.py                         ✅ D4: demo Gradio (ảnh + class → mỗi phương pháp một ô: density map + số đếm; bảng so sánh bên dưới)
 └── docs/
     └── figures/                       ✅ PNG cho báo cáo / slide
 ```
@@ -108,7 +109,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | D1 | Phân tích lỗi và trực quan hóa density map | ✅ | 13 hình ở `docs/figures/` cho E0–E6 (`scripts/d1_csv_figures.py`, `scripts/d1_density_maps.py`) |
 | D2 | Báo cáo | ⬜ | |
 | D3 | Slide | ⬜ | |
-| D4 | Demo Gradio | ✅ | `demo/app.py`, chạy local. 07/12: một lần bấm chạy baseline + E1, E2, E3, E5, E7 trên cùng ảnh, hiện density map và số đếm cạnh nhau, bảng so sánh (sai số nếu nhập GT, MAE test trong báo cáo). Kiểm tra qua API: phones `6894` ra 1.4 / 164.8 / 65.7 (T0 / T2 / stride 192), legos `7171` E7 801.9, khớp Kaggle. fp32 0.62 s/ảnh trên RTX 4050; fp16 tự tắt khi GPU < 8 GB |
+| D4 | Demo Gradio | ✅ | `demo/app.py`, chạy local hoặc trên Kaggle T4 qua `notebooks/17_demo_kaggle.ipynb` (link public `gradio.live`). 07/12: giao diện sáng, mỗi phương pháp (baseline, E1, E2, E3, E5, E7) một ô cố định gồm density map, số đếm, sai số, prompt, thời gian, MAE test; đánh dấu ô gần GT nhất; bảng so sánh bên dưới. Kiểm tra qua API: phones `6894` ra 1.4 / 164.8 / 65.7 (T0 / T2 / stride 192), legos `7171` E7 801.9, khớp Kaggle. fp32 0.62 s/ảnh trên RTX 4050; fp16 tự tắt khi GPU < 8 GB |
 
 **Việc tiếp theo:** 08 và 09 đã chạy xong (07/12). Còn chờ output B3 v2 (notebook 13), PR #2 (A5), #3 (B2 v2), #4 (B1); rồi D2 (báo cáo) / D3 (slide). 06/12: làm lại cả các hướng đã bỏ ngày 05/12 (A7, A8, A13, A15) theo yêu cầu, để có kết quả đầy đủ. **Không làm B4 (exemplar) và C (đổi backbone):** cả hai cần đổi kiến trúc và train lại toàn bộ (paper train 400 epoch trên RTX A6000), không có checkpoint để bắt đầu; chỉ ghi ở hướng phát triển.
 
