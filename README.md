@@ -35,12 +35,15 @@ T2ICount_project/
 │   ├── 11_B3_prompt_tuning.ipynb      ✅ B3 học vector ngữ cảnh prompt (CoOp)
 │   ├── 12_B2v2_count_loss.ipynb       ❌ B2 v2: thêm loss số đếm cho mẫu dương
 │   ├── 13_B3v2_prompt_count_loss.ipynb ❌ B3 v2: prompt tuning với loss số đếm
-│   ├── 14_diag_B2v2.ipynb             ✅ kiểm tra B2 v2: đếm đúng trên ảnh train, đếm thiếu trên val (class chưa thấy)
+│   ├── 14_diag_B2v2.ipynb             ✅ kiểm tra B2 v2: đếm đúng trên ảnh train, đếm thiếu trên val (ảnh/class chưa thấy)
 │   ├── 15_B1_frozen_backbone.ipynb   ✅ B1: fine-tune HSCM + Counter với backbone đóng băng
 │   ├── 16_A5_fruit_crossdomain.ipynb ✅ A5: đánh giá chéo miền trên tập trái cây
 │   └── 17_demo_kaggle.ipynb           ✅ D4: chạy demo trên Kaggle T4, link public (phiên tương tác)
 ├── results/
-│   └── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
+│   ├── baseline/                      ✅ CSV từng ảnh + summary.json + compare_published.csv (commit; notebook 01, 02 tải từ GitHub)
+│   ├── 12_B2v2/                       ✅ `sel_val_step1500.csv` (nguồn số pred / GT toàn val 0.38 của B2 v2)
+│   ├── 13_B3v2/                       ✅ CSV/JSON output notebook 13 (không có `ctx_step*.pt`)
+│   └── 14_diag_B2v2/                  ✅ CSV output notebook 14 (`summary.csv` + CSV từng mẫu)
 ├── kaggle_outputs/                    ✅ KHÔNG commit (.gitignore): output tải từ Kaggle của các hướng cải tiến
 │   ├── 01_A1_A3/                      ✅ output notebook 01 + file log
 │   ├── 02_A2/                         ✅ output notebook 02 + file log
@@ -109,7 +112,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | B2 | Fine-tune decoder với hard negative + loss số đếm cho mẫu âm | ❌ | Thẻ E15. Chặn được lỗi class gần nghĩa (số đếm 37.4 → 1.2) nhưng đếm thiếu khắp nơi: val 13.80 → 45.25 → chọn lại checkpoint gốc, test không chạy |
 | B2 v2 | B2 + loss số đếm tương đối cho mẫu dương | ❌ | Notebook 12 (07/12): val 13.80 → 39.85, vẫn đếm thiếu khắp nơi; chọn lại checkpoint gốc |
 | B3 v2 | B3 + loss số đếm (mẫu dương và mẫu âm, như B2 v2) | ❌ | Notebook 13 (07/12): val 14.43–17.36, đều tệ hơn baseline 13.80; chọn lại baseline |
-| Kiểm tra B2 v2 | Vì sao B2 v2 đếm thiếu trên val | ✅ | Notebook 14 (07/12): decoder B2 v2 đếm đúng trên ảnh train (pred / GT 1.00) nhưng 0.38 trên val; lỗi tổng quát hóa sang class chưa thấy, không phải lệch đường train / đánh giá |
+| Kiểm tra B2 v2 | Vì sao B2 v2 đếm thiếu trên val | ✅ | Thẻ E21. Notebook 14 (07/12): decoder B2 v2 đếm đúng trên ảnh train (pred / GT 1.00) nhưng 0.38 trên 60 ảnh val; không phải lệch đường train / đánh giá, phù hợp với lỗi tổng quát hóa sang ảnh/class chưa thấy |
 | B3 | Prompt tuning (học 4 vector ngữ cảnh, model đóng băng) | ❌ | Thẻ E16. Train loss không giảm; val 13.80 → 14.43–15.65 → chọn lại baseline, test không chạy |
 | B1 | Đóng băng backbone, fine-tune HSCM + Counter | ✅ | Thẻ E19. Lượt có CSV: MAE FSC-147-S v1/v2 giảm 28.7% / 28.6%. FSC-147 test 11.67 → 11.30 (p = 0.924). Xem 5.3 |
 | D1 | Phân tích lỗi và trực quan hóa density map | ✅ | 13 hình ở `docs/figures/` cho E0–E6 (`scripts/d1_csv_figures.py`, `scripts/d1_density_maps.py`) |
@@ -117,7 +120,7 @@ Trạng thái: ⬜ chưa làm · 🔄 đang làm · ✅ xong · ❌ bỏ hoặc 
 | D3 | Slide | ⬜ | |
 | D4 | Demo Gradio | ✅ | `demo/app.py`, chạy local hoặc trên Kaggle T4 qua `notebooks/17_demo_kaggle.ipynb` (link public `gradio.live`). 08/12: bám storyline slide: baseline + PA1 (A8) + PA2 (E7) + PA3 (B2, nạp `kaggle_outputs/10_B2/decoder_step1500.pt`, tự ẩn nếu không có file), hướng phụ E1 / E2 / E5 mặc định tắt; mỗi phương pháp một ô (density map, số đếm, sai số, prompt, thời gian, MAE test, ghi chú); ví dụ gắn số slide. Đo local: apples `2159` (GT 621) baseline 495.2, PA1 576.4, PA3 7.0; `81` hỏi "eggs" (lớp vắng mặt) baseline 499.0, PA1 270.0, PA2 498.6, PA3 1.2. Thời gian RTX 4050 fp32: baseline / PA2 / PA3 ~0.3–0.6 s, PA1 2.4–3.5 s khi ảnh đông; fp16 tự tắt khi GPU < 8 GB |
 
-**Việc tiếp theo:** 08 và 09 đã chạy xong (07/12). 13 (B3 v2) và 14 (kiểm tra B2 v2) cũng đã chạy xong (07/12). Còn chờ PR #2 (A5), #4 (B1); rồi D2 (báo cáo) / D3 (slide). 06/12: làm lại cả các hướng đã bỏ ngày 05/12 (A7, A8, A13, A15) theo yêu cầu, để có kết quả đầy đủ. **Không làm B4 (exemplar) và C (đổi backbone):** cả hai cần đổi kiến trúc và train lại toàn bộ (paper train 400 epoch trên RTX A6000), không có checkpoint để bắt đầu; chỉ ghi ở hướng phát triển.
+**Việc tiếp theo:** 08 và 09 đã chạy xong (07/12). 13 (B3 v2) và 14 (kiểm tra B2 v2) cũng đã chạy xong (07/12). PR #2 (A5) và #4 (B1) đã merge. Còn D2 (báo cáo) / D3 (slide). 06/12: làm lại cả các hướng đã bỏ ngày 05/12 (A7, A8, A13, A15) theo yêu cầu, để có kết quả đầy đủ. **Không làm B4 (exemplar) và C (đổi backbone):** cả hai cần đổi kiến trúc và train lại toàn bộ (paper train 400 epoch trên RTX A6000), không có checkpoint để bắt đầu; chỉ ghi ở hướng phát triển.
 
 ---
 
@@ -500,7 +503,7 @@ Seed 0 cho việc lấy mẫu, Kaggle T4. Output: `kaggle_outputs/14_diag_B2v2/`
 Nhận xét:
 - Pipeline đúng: decoder gốc trên 60 ảnh val khớp baseline (lệch tối đa 5·10⁻⁵).
 - Decoder B2 v2 đếm **đúng** trên ảnh train ở cả đường train (A) lẫn đường đánh giá (B), nên **không** có lệch giữa đường train và đường đánh giá, cũng không có lệch tỉ lệ (C) hay lỗi lưu/nạp decoder.
-- Cùng decoder đó trên ảnh val chỉ ra 38% GT. Ảnh train thuộc class đã train, còn val là class chưa thấy: fine-tune với nhiều mẫu âm (~25% mẫu âm gốc + 2/6 hard negative mỗi batch) làm decoder "dè dặt" với class chưa thấy. Đây là lỗi tổng quát hóa, nên sửa loss trên tập train không cứu được.
+- Cùng decoder đó trên 60 ảnh val chỉ ra 38% GT (gần với tỉ lệ trên toàn val 1286 ảnh, `sel_val_step1500.csv` notebook 12: 0.384). Ảnh train và ảnh val khác nhau ở **cả ảnh lẫn class**, nên kết quả phù hợp với lỗi tổng quát hóa sang ảnh/class chưa thấy, nhưng cũng phù hợp với giả thuyết decoder nhớ ảnh train. Phép kiểm tra này chưa tách được hai khả năng; muốn tách cần thêm ảnh mới thuộc class đã train (FSC-147 chia class rời nhau giữa các split, và B2 v2 đã thấy gần hết ảnh train, nên chưa có sẵn tập như vậy). Một cách giải thích khả dĩ: fine-tune với nhiều mẫu âm (~25% mẫu âm gốc + 2/6 hard negative mỗi batch) làm decoder "dè dặt" với class chưa thấy. Dù theo khả năng nào, sửa loss trên tập train không cứu được.
 - Chạy decoder ở chế độ train cho kết quả y hệt chế độ eval, đúng như dự đoán vì decoder chỉ dùng `LayerNorm`, không có BatchNorm hay Dropout (`models/decoder.py`). Đây chỉ là kiểm tra xác nhận.
 
 #### B3 v2 — Prompt tuning với loss số đếm (notebook 13, 07/12/2026) ❌
@@ -517,7 +520,7 @@ Nhận xét:
 - Chọn baseline T0 → không thay đổi; test không chạy.
 - Khác B2/B2 v2, model **không** sụp số đếm: trung vị pred / pred baseline 0.994. Phần tệ đi chủ yếu ở ảnh đông: nhóm GT > 300 bias −208 (bước 0) → −249 (bước 800); nhóm GT ≤ 20 lại tốt hơn nhẹ (MAE baseline 3.24 → 3.03 ở bước 800).
 - Train loss dao động, không giảm rõ (TB mỗi 100 bước: 0.32, 0.53, 0.93, 0.45, 0.38, 0.32, 0.45, 0.29), vector ngữ cảnh vẫn đổi (‖Δctx‖ 0.8 → 2.5). Loss số đếm tương đối `/(GT + 1)` cho ảnh đông trọng số nhỏ, nên tối ưu theo nó không giữ được ảnh đông.
-- Cùng loss số đếm nhưng B3 v2 không đếm thiếu khắp nơi như B2 v2, nên việc B2 v2 đếm thiếu (tổng pred / tổng GT trên val 0.38) gắn với việc train decoder chứ không phải với loss số đếm (notebook 14 kiểm tra).
+- Cùng loss số đếm nhưng B3 v2 không đếm thiếu khắp nơi như B2 v2. Điều này phù hợp với giả thuyết việc B2 v2 đếm thiếu (tổng pred / tổng GT 0.38, toàn val 1286 ảnh, `sel_val_step1500.csv` notebook 12) gắn với việc train decoder chứ không phải với loss số đếm; nhưng so sánh bị nhiễu vì prompt tuning có ít tham số hơn rất nhiều (4 vector ngữ cảnh so với toàn bộ decoder). Notebook 14 kiểm tra riêng phía decoder.
 
 #### B2 v2 — B2 + loss số đếm cho mẫu dương (notebook 12, 07/12/2026) ❌
 
@@ -533,7 +536,7 @@ Bias val theo nhóm GT ở bước 1500 (B2 cùng bước trong ngoặc): ≤ 20
 
 Nhận xét:
 - Chọn bước 0 → không thay đổi; test không chạy.
-- Loss số đếm mẫu dương chỉ bớt đếm thiếu một chút: trên toàn val, tổng số đếm bằng 38% tổng GT (trung vị pred / GT 0.62); nhóm GT > 300 chỉ còn 17%.
+- Loss số đếm mẫu dương chỉ bớt đếm thiếu một chút: trên toàn val (1286 ảnh, `sel_val_step1500.csv`), tổng số đếm bằng 38% tổng GT (trung vị pred / GT 0.62); nhóm GT > 300 chỉ còn 17%.
 - Loss train cuối (TB 100 bước) là 0.168 so với 0.077 của B2. Từ hiệu này ta **ước lượng gián tiếp** sai số tương đối trên crop train còn ~9% (train log không ghi riêng loss mẫu dương, và phần reg loss của hai lần chạy cũng khác nhau). Notebook 14 đo trực tiếp: 6.8%. Model fit số đếm trên ảnh train nhưng đếm thiếu trên val, nguyên nhân ở mục "Kiểm tra B2 v2" bên trên.
 
 #### A7 / A8 / A13 — Zoom có điều kiện, median đa tỉ lệ, dịch lưới cửa sổ (notebook 08, 07/12/2026) ✅
@@ -662,7 +665,7 @@ Ghi mới nhất ở trên cùng: `ngày — người — việc đã làm — k
 
 - **07/12/2026** — Quang Phúc — Đánh giá A5 trên 147 cặp ảnh–lớp; MAE 4.47, RMSE 9.79, bias +4.21.
 
-- **07/12/2026** — Notebook 14 (kiểm tra B2 v2) chạy xong trên Kaggle T4: decoder B2 v2 đếm đúng trên ảnh train (tổng pred / tổng GT 1.00) nhưng 0.38 trên val, nên lỗi là tổng quát hóa sang class chưa thấy, không phải lệch đường train / đánh giá. Sửa con số "đếm thiếu ~90%" thành tỉ lệ đo trên toàn val (0.38). Ghi rõ dataset checkpoint `hipinhththu/t2icount-ckpt` ở notebook 13, 14 và mục 8.6.
+- **07/12/2026** — Notebook 14 (kiểm tra B2 v2) chạy xong trên Kaggle T4: decoder B2 v2 đếm đúng trên ảnh train (tổng pred / tổng GT 1.00) nhưng 0.38 trên 60 ảnh val: không phải lệch đường train / đánh giá, phù hợp với lỗi tổng quát hóa sang ảnh/class chưa thấy. Sửa con số "đếm thiếu ~90%" thành tỉ lệ đo trên toàn val (0.38, toàn val 1286 ảnh, `sel_val_step1500.csv` notebook 12). Ghi rõ dataset checkpoint `hipinhththu/t2icount-ckpt` ở notebook 13, 14 và mục 8.6.
 
 - **07/12/2026** — Notebook 08 (A7/A8/A13) chạy xong trên Kaggle T4; chạy `scripts/a7_a8_zoom.py`. A8 median đa tỉ lệ: test 11.67 → 10.94 (p = 0.018), tốt nhất trên test, nhưng val chọn A7 (= E3, test 11.50). A13 dịch lưới: không đổi.
 
@@ -735,7 +738,7 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
    - Gate mạnh hơn (attention thô, tập chọn có mẫu âm, trừ density prompt chung: E12) chỉ chuyển lợi ích từ test sang FSC-147-S, vì ảnh đông bị đếm thiếu. Timestep t = 1 như paper hơi tệ hơn t = 0 của code (E10).
    - Mô hình bền với JPEG, độ sáng, thu nhỏ ½, nhưng blur làm đếm thiếu (MAE ×2.4) và nhiễu Gaussian làm đếm thừa (E11).
    - Train decoder với hard negative (E15) chặn được việc đếm class gần nghĩa (37 → 1) nhưng làm đếm thiếu khắp nơi, vì loss gốc không giữ độ lớn số đếm; prompt tuning (E16) không học được với loss gốc.
-   - Thêm loss số đếm cho mẫu dương (E17) không cứu được: decoder sau fine-tune đếm đúng trên ảnh train (pred / GT 1.00) nhưng chỉ 0.38 trên val (E19). Fine-tune trên class đã thấy với nhiều mẫu âm làm decoder dè dặt với class chưa thấy, tức mất khả năng zero-shot. Prompt tuning với cùng loss (E18) không làm sụp số đếm nhưng cũng không cải thiện.
+   - Thêm loss số đếm cho mẫu dương (E17) không cứu được: decoder sau fine-tune đếm đúng trên ảnh train (pred / GT 1.00) nhưng chỉ 0.38 trên 60 ảnh val (E21). Kết quả phù hợp với việc decoder mất khả năng tổng quát hóa sang ảnh/class chưa thấy (mất zero-shot), nhưng chưa loại được khả năng decoder nhớ ảnh train. Prompt tuning với cùng loss (E18) không làm sụp số đếm nhưng cũng không cải thiện.
    - Độ bất đồng giữa các template báo được ảnh đáng ngờ (E8), nhưng mù với lỗi mà mọi template cùng mắc; hiệu chỉnh số đếm hậu kỳ thất bại (E9).
    - Mô hình **không phân biệt được class gần nghĩa** (hỏi "strawberries" trên ảnh táo vẫn đếm đủ) và ở ảnh ít vật thì **đếm vật nổi bật bất kể prompt** (E6). Đây là gốc chung của đếm thừa ở FSC-147-S.
    - Gộp đa tỉ lệ bằng median (A8, E13) là cải tiến suy luận tốt nhất trên test (11.67 → 10.94, p = 0.018), nhưng không phải cấu hình val chọn khi so giữa các họ; dịch lưới cửa sổ (A13) không đổi gì. Tái lập CARPK khớp paper (E14).
@@ -764,11 +767,11 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 | E14 | 06–07/12 | A15: CARPK (chéo miền) + gate E7 | Baseline 8.62 / 13.48 (paper 8.61 / 13.47); E7 8.02 (p = 0.048), 277/459 ảnh tệ hơn | ✅ tái lập khớp; gate lợi nhỏ, không rõ ràng | `notebooks/09_A15_CARPK.ipynb` → `kaggle_outputs/09_A15_CARPK/` |
 | E15 | 06/12 | B2: fine-tune decoder với hard negative | Không chạy test (chọn checkpoint gốc): val 13.80 → 45.25; số đếm class gần nghĩa 37.4 → 1.2 | ❌ chặn được class gần nghĩa nhưng đếm thiếu khắp nơi | `notebooks/10_B2_hard_negative_decoder.ipynb` → `kaggle_outputs/10_B2/`; code `scripts/t2i_finetune.py` |
 | E16 | 06/12 | B3: prompt tuning (CoOp) | Không chạy test (chọn baseline): val 14.43–15.65 | ❌ train loss không giảm | `notebooks/11_B3_prompt_tuning.ipynb` → `kaggle_outputs/11_B3/` |
-| E17 | 06–07/12 | B2 v2: B2 + loss số đếm cho mẫu dương | Không chạy test (chọn checkpoint gốc): val 13.80 → 39.85; số đếm class gần nghĩa 37.4 → 1.5 | ❌ vẫn đếm thiếu trên val (pred / GT 0.38) dù fit số đếm trên crop train | `notebooks/12_B2v2_count_loss.ipynb` → `kaggle_outputs/12_B2v2/` |
+| E17 | 06–07/12 | B2 v2: B2 + loss số đếm cho mẫu dương | Không chạy test (chọn checkpoint gốc): val 13.80 → 39.85; số đếm class gần nghĩa 37.4 → 1.5 | ❌ vẫn đếm thiếu trên val (pred / GT toàn val 0.38) dù fit số đếm trên crop train | `notebooks/12_B2v2_count_loss.ipynb` → `kaggle_outputs/12_B2v2/` |
 | E18 | 06–07/12 | B3 v2: prompt tuning với loss số đếm | Không chạy test (chọn baseline): val 14.43 / 17.36 / 15.68 (bước 0 / 400 / 800) | ❌ ảnh đông bị đếm thiếu thêm; không sụp số đếm như B2 v2 | `notebooks/13_B3v2_prompt_count_loss.ipynb` → `kaggle_outputs/13_B3v2/` |
 | E19 | 06/12 | B1: fine-tune HSCM + Counter, đóng băng backbone | Lượt có CSV: FSC-147-S v1/v2 3.35 / 4.28, test 11.30 (p = 0.924) | ✅ trên FSC-147-S, chưa có ý nghĩa trên test | `notebooks/15_B1_frozen_backbone.ipynb` → `kaggle_outputs/15_B1/` |
 | E20 | 07/12 | A5: đánh giá chéo miền trên tập trái cây | Fruit Detection YOLO val: MAE 4.47, RMSE 9.79, bias +4.21 | 🔍 đếm thừa ở 120/147 cặp | `notebooks/16_A5_fruit_crossdomain.ipynb` → `kaggle_outputs/16_A5/` |
-| E19 | 07/12 | Kiểm tra B2 v2: đường train vs đường đánh giá | Không chạy test (chẩn đoán): pred / GT trên ảnh train 1.00, trên val 0.38 | ✅ lỗi tổng quát hóa sang class chưa thấy, không phải lệch train / đánh giá | `notebooks/14_diag_B2v2.ipynb` → `kaggle_outputs/14_diag_B2v2/` |
+| E21 | 07/12 | Kiểm tra B2 v2: đường train vs đường đánh giá | Không chạy test (chẩn đoán): pred / GT trên ảnh train 1.00, trên 60 ảnh val 0.38 | ✅ không phải lệch train / đánh giá; phù hợp với lỗi tổng quát hóa sang ảnh/class chưa thấy | `notebooks/14_diag_B2v2.ipynb` → `kaggle_outputs/14_diag_B2v2/` |
 
 ### 8.4 Thẻ thí nghiệm
 
@@ -977,21 +980,14 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 - **Động lực:** B2 đếm thiếu khắp nơi vì loss gốc không phạt sai độ lớn số đếm ở mẫu dương.
 - **Phương pháp:** như B2, thêm `|count − GT| / (GT + 1)` cho mẫu dương (`lam_pos` = 1); cùng giao thức chọn.
 - **Kết quả:** val 42.34 (bước 750), 39.85 (1500); số đếm class gần nghĩa 1.4–1.5. Bias val chỉ giảm ~10% so với B2. Chọn bước 0, test không chạy.
-- **Bài học:** thêm loss số đếm mẫu dương không đủ. Sai số tương đối trên crop train ~9% (ước lượng gián tiếp từ hiệu loss; E19 đo trực tiếp 6.8%) nhưng trên val tổng pred chỉ bằng 38% tổng GT. E19 cho thấy nguyên nhân là tổng quát hóa sang class chưa thấy.
+- **Bài học:** thêm loss số đếm mẫu dương không đủ. Sai số tương đối trên crop train ~9% (ước lượng gián tiếp từ hiệu loss; E21 đo trực tiếp 6.8%) nhưng trên val tổng pred chỉ bằng 38% tổng GT (toàn val 1286 ảnh, `sel_val_step1500.csv` notebook 12). E21 loại được lệch đường train / đánh giá; kết quả phù hợp với lỗi tổng quát hóa sang ảnh/class chưa thấy.
 
 #### E18 — B3 v2: Prompt tuning với loss số đếm
 
 - **Động lực:** B3 không học được vì loss gốc không nhắm số đếm; thêm loss số đếm tường minh như B2 v2.
 - **Phương pháp:** như B3 (4 vector ngữ cảnh, model đóng băng, 800 bước), loss gốc + `|count − GT| / (GT + 1)` cho mẫu dương + 0.02·|count| cho mẫu âm.
 - **Kết quả:** val 14.43 (bước 0), 17.36 (400), 15.68 (800), đều tệ hơn baseline 13.80. Tệ đi chủ yếu ở ảnh GT > 300; ảnh ít vật tốt hơn nhẹ. Chọn baseline, test không chạy.
-- **Bài học:** học prompt không đủ sức sửa số đếm; sai số tương đối làm ảnh đông gần như không có trọng số. Cùng loss nhưng không sụp số đếm, nên lỗi đếm thiếu của B2 v2 nằm ở phía train decoder (E19).
-
-#### E19 — Kiểm tra B2 v2: vì sao fit số đếm trên train mà đếm thiếu trên val
-
-- **Động lực:** E17 fit số đếm trên crop train nhưng đếm thiếu trên val. Ba khả năng: lệch đường train / đánh giá, lệch tỉ lệ ảnh, hoặc lỗi tổng quát hóa sang class chưa thấy.
-- **Phương pháp:** so decoder gốc và decoder E17 bước 1500 trên 80 crop train (forward như lúc train), 60 ảnh train và 60 ảnh val (cửa sổ trượt như lúc đánh giá), và ảnh train phóng to ×2. Kiểm tra pipeline bằng decoder gốc trên val (khớp baseline, lệch 5·10⁻⁵).
-- **Kết quả:** tổng pred / tổng GT của decoder E17: crop train 0.99, ảnh train 1.00, ảnh train ×2 0.95, ảnh val **0.38**. Chế độ train và eval của decoder cho kết quả y hệt (decoder chỉ dùng LayerNorm).
-- **Bài học:** không phải lệch đường train / đánh giá mà là lỗi tổng quát hóa. Fine-tune decoder trên class đã thấy với nhiều mẫu âm làm nó dè dặt với class chưa thấy. Muốn train decoder mà giữ zero-shot cần chọn checkpoint theo class chưa thấy, giảm tỉ lệ mẫu âm hoặc regularize về decoder gốc.
+- **Bài học:** học prompt không đủ sức sửa số đếm; sai số tương đối làm ảnh đông gần như không có trọng số. Cùng loss nhưng không sụp số đếm; điều này phù hợp với việc lỗi đếm thiếu của B2 v2 nằm ở phía train decoder (E21), nhưng so sánh bị nhiễu vì prompt tuning có ít tham số hơn rất nhiều.
 
 #### E19 — B1 — Fine-tune HSCM + Counter với backbone đóng băng
 
@@ -1011,6 +1007,13 @@ Mục này ghi lại **vì sao** làm từng thí nghiệm, làm **thế nào**,
 - **Phân tích:** dứa có MAE 24.39, chiếm 51.9% tổng sai số tuyệt đối; bỏ dứa còn MAE 2.37. Ca sai nhất là `mixed_14.jpg` với prompt `bananas`, GT 1, dự đoán 45.56, phù hợp với quan sát từ E6.
 - **Bài học:** GT trung vị 1 giúp mốc hằng số rất mạnh trên split này. Phạm vi kết luận giới hạn ở các cặp lớp có mặt trong ảnh; năm lớp đã xuất hiện trong một split của FSC-147.
 - **Hình đã có:** `a5_examples.png`, minh họa các cặp sai nhiều nhất và một cặp dự đoán gần đúng, kèm bbox lớp mục tiêu.
+
+#### E21 — Kiểm tra B2 v2: vì sao fit số đếm trên train mà đếm thiếu trên val
+
+- **Động lực:** E17 fit số đếm trên crop train nhưng đếm thiếu trên val. Ba khả năng: lệch đường train / đánh giá, lệch tỉ lệ ảnh, hoặc lỗi tổng quát hóa sang ảnh/class chưa thấy.
+- **Phương pháp:** so decoder gốc và decoder E17 bước 1500 trên 80 crop train (forward như lúc train), 60 ảnh train và 60 ảnh val (cửa sổ trượt như lúc đánh giá), và ảnh train phóng to ×2. Kiểm tra pipeline bằng decoder gốc trên val (khớp baseline, lệch 5·10⁻⁵).
+- **Kết quả:** tổng pred / tổng GT của decoder E17: crop train 0.99, ảnh train 1.00, ảnh train ×2 0.95, 60 ảnh val **0.38** (toàn val 0.384, `sel_val_step1500.csv` notebook 12). Chế độ train và eval của decoder cho kết quả y hệt (decoder chỉ dùng LayerNorm).
+- **Bài học:** không phải lệch đường train / đánh giá. Kết quả phù hợp với lỗi tổng quát hóa sang ảnh/class chưa thấy (ví dụ fine-tune trên class đã thấy với nhiều mẫu âm làm decoder dè dặt với class chưa thấy), nhưng cũng phù hợp với giả thuyết decoder nhớ ảnh train: ảnh train và ảnh val khác nhau ở cả ảnh lẫn class. Muốn tách hai khả năng cần thêm phép kiểm tra trên ảnh mới thuộc class đã train. Muốn train decoder mà giữ zero-shot cần chọn checkpoint theo class chưa thấy, giảm tỉ lệ mẫu âm hoặc regularize về decoder gốc.
 
 ### 8.5 Giao thức đánh giá chung (dùng cho phần Phương pháp của báo cáo)
 

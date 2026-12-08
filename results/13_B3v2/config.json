@@ -1,0 +1,15 @@
+{
+  "seed": 42,
+  "steps": 800,
+  "eval_at": [
+    400,
+    800
+  ],
+  "batch": 2,
+  "lr": 0.002,
+  "lam_neg": 0.02,
+  "lam_pos": 1.0,
+  "n_ctx": 4,
+  "init": "a photo of a",
+  "baseline_url": "https://raw.githubusercontent.com/Timmy-DucTH/t2icount-improvements/main/results/baseline"
+}

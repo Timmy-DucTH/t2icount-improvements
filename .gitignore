@@ -1,4 +1,4 @@
-# Kết quả từ Kaggle (CSV, log) giữ local, không commit. Chỉ results/baseline/ được commit.
+# Kết quả từ Kaggle (CSV, log) giữ local, không commit. Chỉ results/baseline/ và CSV/JSON nhỏ của notebook 12–14 trong results/ được commit.
 kaggle_outputs/
 
 # Ghi chú chuyển phiên (local)
