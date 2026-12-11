@@ -29,36 +29,24 @@ T2ICount_project/
 
 ## 2. Các hướng cải tiến
 
-| Mã | Hướng | Căn cứ | Chi phí |
-|---|---|---|---|
-| A1 | Cửa sổ trượt chồng nhau (stride 192 hoặc 256), ghép kết quả bằng trung bình | `test.py` gốc dùng stride = 384, các cửa sổ không chồng nhau | Chỉ suy luận |
-| A2 | Template prompt, từ đồng nghĩa, lấy trung bình density map của nhiều prompt | Paper dùng thẳng tên class làm prompt | Chỉ suy luận |
-| A3 | Test-time augmentation (lật ảnh, nhiều tỉ lệ) và chạy fp16 | Lúc train có rescale ngẫu nhiên trong [1, 2]; code gốc chạy fp32 | Chỉ suy luận |
-| A4 | Nhập prompt cho class không có trong ảnh, kỳ vọng mô hình đếm ra khoảng 0 | Mở rộng ý tưởng của FSC-147-S | Chỉ suy luận |
-| A5 | Đánh giá trên tập trái cây (số bbox YOLO dùng làm số lượng ground-truth) | Paper nêu hướng tương lai là dataset đa dạng hơn | Chỉ suy luận |
-| A6 | Độ bất đồng giữa các prompt template làm điểm bất định (risk–coverage) | E5: template đổi số đếm rất khác nhau tùy ảnh | Không cần GPU (CSV của E5) |
-| A9 | Tỉ lệ đếm prompt sai theo cosine của cặp class | Mở rộng E6 | Không cần GPU (CSV của E6) |
-| A10 | Hiệu chỉnh số đếm hậu kỳ (scale khi pred > τ, isotonic) khớp trên val | Ảnh đông bị đếm thiếu có hệ thống (4.2) | Không cần GPU |
-| A11 | Timestep t = 1 (như paper) thay vì t = 0 (như code) | Điểm khác paper – code (mục 4) | Chỉ suy luận |
-| A12 | Độ bền với nhiễu ảnh | Thông điệp "mô hình giòn" (6.2) | Chỉ suy luận |
-| A7 / A8 | Zoom có điều kiện (theo pred0 và độ lệch giữa tỉ lệ) / median số đếm đa tỉ lệ | E3: zoom giúp ảnh đông, hại ảnh thưa | Chỉ suy luận (zoom trên test) |
-| A13 | Dịch lưới cửa sổ (offset 96/192/288 px) | Số đếm phụ thuộc cách cắt cửa sổ? (gần E1) | Chỉ suy luận |
-| A15 | CARPK (bãi đỗ xe, drone) | Paper có báo CARPK; nhóm chưa tái lập | Chỉ suy luận |
-| A16 | Trừ density của prompt chung (`objects`) | E6: vật nổi bật được đếm với mọi prompt | Chỉ suy luận |
-| B2 | Fine-tune decoder với hard negative (class gần nghĩa, GT = 0) + loss số đếm | E6 + đọc code train: mẫu âm gốc là class ngẫu nhiên và loss không ép số đếm về 0 | Train nhẹ (~40 phút T4) |
-| B2 v2 | B2 + loss số đếm tương đối \|count − GT\| / (GT + 1) cho mẫu dương | B2: loss gốc không phạt sai độ lớn số đếm ở mẫu dương → đếm thiếu | Train nhẹ (~40 phút T4) |
-| B3 v2 | B3 + loss số đếm như B2 v2 | B3: train loss không giảm với loss gốc | Train nhẹ (~30 phút T4) |
-| B3 | Prompt tuning: học 4 vector ngữ cảnh trước tên class (CoOp) | E5: template viết tay đổi số đếm mạnh | Train nhẹ (~25 phút T4) |
-| A14 | Gate density map bằng sim map (decoder) / cross-attention (UNet) của chính model | E6: decoder đếm vật nổi bật bất kể prompt; hai bản đồ này có sẵn nhưng code đánh giá bỏ qua | Chỉ suy luận, 1 lượt như baseline |
-| B1 | Cache đầu vào Decoder từ backbone đã đóng băng, fine-tune HSCM + Counter với hai trọng số RRC | Kiểm tra liệu fine-tune Decoder có giảm sai số ở tập ít vật thể | 512 crop train, 3 epoch mỗi cấu hình |
-| B4 | Thêm exemplar (vài box mẫu) vào mô hình | Hướng few-shot | Đổi kiến trúc + train lại: chỉ ghi ở mục hướng phát triển |
-| C | Thay backbone (SD 2.1/SDXL), train lại toàn bộ | Paper train 400 epoch trên RTX A6000 | Chỉ ghi ở mục hướng phát triển |
+Nhóm A chỉ đổi cách suy luận/đánh giá, nhóm B fine-tune nhẹ (25–40 phút T4), checkpoint gốc giữ nguyên.
 
-**Quy tắc so sánh công bằng:**
-1. So với **baseline nhóm tự chạy lại**, không so với số trong paper.
-2. Chọn siêu tham số (stride, prompt, tỉ lệ TTA) **trên tập val**. Tập test **chỉ chạy một lần** với cấu hình đã chọn.
-3. Ghi rõ đánh giá trên FSC-147-S **v1 (196 ảnh, bản trong paper) hay v2 (230 ảnh, bản README)**.
-4. Với A5, chỉ gọi là "đánh giá chéo miền", không gọi là zero-shot, vì FSC-147 có thể đã chứa các class trái cây.
+| Nhóm | Mã | Hướng |
+|---|---|---|
+| Suy luận | A1, A13 | Cửa sổ trượt chồng nhau (stride 192/256); dịch lưới cửa sổ |
+| | A3, A7, A8 | TTA lật ảnh, zoom (adaptive / có điều kiện / median đa tỉ lệ), chạy fp16 |
+| | A2 | Template prompt, prompt ensemble |
+| | A14, A16 | Gate density bằng sim map / cross-attention của chính model; trừ density prompt chung |
+| | A11 | Timestep t = 1 như paper (code dùng t = 0) |
+| Đánh giá | A4, A9 | Prompt cho class không có trong ảnh (kỳ vọng đếm ≈ 0), theo độ gần nghĩa |
+| | A5, A12, A15 | Tập trái cây (chéo miền), nhiễu ảnh, CARPK |
+| Hậu kỳ (CSV) | A6, A10 | Độ bất đồng giữa template làm điểm bất định; hiệu chỉnh số đếm trên val |
+| Fine-tune | B1 | HSCM + Counter, backbone đóng băng |
+| | B2, B2 v2 | Decoder với hard negative (class gần nghĩa, GT = 0); v2 thêm loss số đếm cho mẫu dương |
+| | B3, B3 v2 | Prompt tuning (CoOp); v2 thêm loss số đếm |
+| Hướng phát triển | B4, C | Thêm exemplar (few-shot); thay backbone SD 2.1/SDXL và train lại |
+
+So sánh công bằng: xem 6.4. Ghi rõ FSC-147-S **v1 (196 ảnh, bản paper)** hay **v2 (230 ảnh)**; A5 gọi là "chéo miền", không gọi zero-shot vì FSC-147 có thể đã chứa class trái cây.
 
 ---
 
@@ -66,21 +54,6 @@ T2ICount_project/
 
 - **Kaggle (mọi thí nghiệm):** GPU T4 16 GB, bật Internet. Notebook `00_setup_reproduce_baseline.ipynb` clone repo gốc, vá tương thích, tải Stable Diffusion v1.5, checkpoint T2ICount (`best_model_paper.pth`) và FSC-147, rồi chạy baseline. Các notebook sau dùng chung module suy luận `scripts/t2i_eval.py` (notebook fine-tune dùng thêm `scripts/t2i_finetune.py`); ảnh và checkpoint lấy từ Kaggle dataset gắn ở Input (xem 6.5).
 - **Local (hình, demo):** RTX 4050 6 GB; `scripts/d1_*.py` vẽ hình, `demo/app.py` chạy demo Gradio.
-
-### Các chỗ đã sửa trong code gốc
-
-Code gốc viết cho torch 1.11 / transformers 4.19.2, không chạy được với thư viện mới. Các bản vá dưới đây chỉ đổi import hoặc kiểu số, không đổi logic mô hình.
-
-| File | Lý do |
-|---|---|
-| `ldm/models/diffusion/ddpm.py` | `rank_zero_only` đã chuyển sang `pytorch_lightning.utilities.rank_zero` |
-| `ldm/models/autoencoder.py` | Gói `taming` chỉ dùng cho VQModel, cho phép thiếu |
-| `ldm/modules/encoders/modules.py` | Gói `clip` (openai) không được T2ICount dùng, cho phép thiếu |
-| `models/diff_unet.py` | transformers mới đã bỏ `_expand_mask`, định nghĩa lại hàm này như bản cũ |
-| Cài đặt | transformers 5.x đã bỏ `CLIPTextTransformer` nên cài `transformers<5` |
-| `datasets/dataset.py` | Thư mục không có `__init__.py`, bị gói HF `datasets` che mất nên load theo đường dẫn file |
-| `models/decoder.py` | **Sửa lỗi NaN khi chạy fp16:** tính `q @ kᵀ` và softmax bằng fp32. Chạy fp32 thì kết quả không đổi (lệch 0.0) |
-| `torch.load` | Ép `weights_only=False` để load checkpoint SD trên torch ≥ 2.6 |
 
 ---
 
@@ -176,7 +149,7 @@ Mỗi thí nghiệm có một thẻ ở 6.3: vì sao làm, làm thế nào, kế
 
 1. **Bài toán:** đếm vật thể zero-shot theo text. Cho ảnh và tên class, mô hình xuất density map; tổng density map là số lượng.
 2. **Mô hình T2ICount (CVPR 2025):** Stable Diffusion v1.5 làm backbone trích đặc trưng (một bước denoise ở t = 0), HSCM gộp đặc trưng nhiều tầng, Decoder có attention ảnh–text, Regressor xuất density map. Ảnh lớn được cắt thành cửa sổ 384×384.
-3. **Tái lập (E0):** checkpoint chính thức trên Kaggle T4 khớp số công bố (lệch ≤ 0.09 MAE) sau khi vá tương thích thư viện (mục 3).
+3. **Tái lập (E0):** checkpoint chính thức trên Kaggle T4 khớp số công bố (lệch ≤ 0.09 MAE) sau khi vá tương thích thư viện.
 4. **Phân tích lỗi (mục 4.2):** ảnh rất đông bị đếm thiếu; vài ảnh bỏ sót / đếm nhầm vật thể; ảnh ít vật bị đếm thừa.
 5. **Can thiệp lúc suy luận:** zoom, stride, TTA, prompt, gate bằng attention, fp16. Chỉ zoom đa tỉ lệ (A8) và gate attention (E7) có ý nghĩa thống kê trên test, và mức giảm nhỏ. Phân tích prompt sai (E6) cho thấy mô hình không phân biệt class gần nghĩa và ở ảnh ít vật thì đếm vật nổi bật bất kể prompt.
 6. **Can thiệp có train:** fine-tune decoder với hard negative (B2, B2 v2) sửa được lỗi class gần nghĩa nhưng đếm thiếu nặng trên ảnh/class chưa thấy; prompt tuning (B3, B3 v2) không cải thiện; fine-tune HSCM + Counter (B1) giảm ~29% MAE trên FSC-147-S nhưng test không có ý nghĩa.
