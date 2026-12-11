@@ -71,13 +71,11 @@ Checkpoint chính thức, stride 384, fp32, prompt = tên class, seed 42, Kaggle
 | FSC-147-S v2 (230 ảnh) | 5.99 / 10.55 | 5.99 / 10.55 |
 | CARPK | 8.61 / 13.47 | 8.62 / 13.48 |
 
-Lệch nhỏ ở val/test nhiều khả năng do khác phiên bản thư viện (paper: torch 1.11, transformers 4.19.2).
+Lệch nhỏ ở val/test nhiều khả năng do khác phiên bản thư viện.
 
 ### 4.2 Phân tích lỗi baseline
 
-- **Lỗi dồn vào vài ảnh rất đông:** 5 ảnh test chiếm 33% tổng sai số; bỏ chúng thì MAE 7.82. Ảnh GT > 500 bị đếm thiếu có hệ thống (bias −413 trên test).
-- **Ảnh ít vật bị đếm thừa:** 86–88% ảnh FSC-147-S có pred > GT (bias +4.2 / +5.7), ví dụ lighters GT 1 → 62.
-- **Bỏ sót hoặc đếm nhầm vật:** sheep GT ~195 → 0; legos GT 13 → 809.
+Ảnh đông bị đếm thiếu (5 ảnh test chiếm 33% tổng sai số), ảnh ít vật bị đếm thừa (86–88% ảnh FSC-147-S có pred > GT), vài ảnh đếm nhầm vật (legos GT 13 → 809).
 
 ### 4.3 Các phương án chính
 
@@ -94,32 +92,17 @@ Chọn cấu hình trên val, test chạy một lần; p là Wilcoxon từng ả
 
 ### 4.4 Các hướng phụ
 
-| Mã (thẻ) | Hướng | Kết quả chính | Kết luận |
-|---|---|---|---|
-| A1 (E1) | Cửa sổ chồng lấn stride 192/256 | Val 13.76; test gần như không đổi | Không hiệu quả |
-| A3 (E2) | TTA lật ngang | Val 13.68 | Không hiệu quả. Lợi rất nhỏ, tốn 2× |
-| A3 (E3) | Adaptive zoom ×2 khi pred0 > 200 | Val 12.37; test 11.57 (p = 0.13) | Một phần. Không chuyển sang test |
-| A7 (E13) | E3 + điều kiện bất đồng prompt | Test 11.50 (p = 0.028) | Một phần. Thua A8 |
-| A13 (E13) | Dịch lưới cửa sổ | Không đổi (p > 0.7) | Không hiệu quả |
-| A2 (E5) | Prompt template / ensemble | Test 11.36 (p = 0.09); S-v1 7.44 (tệ hơn) | Không hiệu quả. Đánh đổi ảnh thưa – đông |
-| A4 (E6) | Prompt sai class | pred sai/đúng: 1.00 (gần nghĩa), 0.006 (xa) | Phân tích. Không phân biệt class gần nghĩa |
-| A9 (E6) | Đếm prompt sai theo cosine cặp class | Ngưỡng cosine ≈ 0.195 | Phân tích. Chuyển trạng thái rất hẹp |
-| A6 (E8) | Bất đồng template làm điểm bất định | Spearman 0.46 (test); bỏ 20% ảnh: lỗi tương đối 0.198 → 0.091 | Phân tích. Mù với lỗi mọi template cùng mắc |
-| A10 (E9) | Hiệu chỉnh số đếm hậu kỳ | Scale tối ưu 1.00; isotonic test 13.65 | Không hiệu quả. Bias theo GT, không theo pred |
-| A11 (E10) | Timestep t = 1 như paper | Test 11.82 (p = 2e-6) | Không hiệu quả. Giữ t = 0 |
-| A12 (E11) | Độ bền với nhiễu ảnh | Blur σ = 2: 7.33 → 17.31; JPEG, độ sáng: không đổi | Phân tích. Giòn với blur và nhiễu |
-| A14b (E12) | Gate attention thô / chuẩn hóa | Test 11.70 (tệ hơn); S-v1 4.37 | Không hiệu quả. Không thắng E7 |
-| A16 (E12) | Trừ density prompt `objects` | Test 14.54; S-v1 3.70 | Không hiệu quả. Xóa cả vật thật |
-| A15 (E14) | CARPK | 8.62 (paper 8.61) | Khớp paper |
-| A5 (E20) | Chéo miền: tập trái cây | MAE 4.47, đếm thừa 120/147 cặp | Phân tích. Đếm thừa ảnh ít vật |
-| B3 (E16) | Prompt tuning (CoOp) | Val 14.43–15.65 | Không hiệu quả. Val chọn baseline |
-| B3 v2 (E18) | B3 + loss số đếm | Val ≥ 14.43 | Không hiệu quả. Val chọn baseline |
+| Nhóm (thẻ) | Kết quả chính | Kết luận |
+|---|---|---|
+| Stride chồng lấn, lật ngang, dịch lưới (E1, E2, E13) | Val 13.68–13.76; test gần như không đổi | Không hiệu quả |
+| Adaptive zoom, zoom có điều kiện (E3, E13) | Test 11.57 (p = 0.13), 11.50 (p = 0.028) | Một phần. Thua PA1 |
+| Prompt template, prompt tuning B3 / B3 v2 (E5, E16, E18) | Test 11.36 (p = 0.09) nhưng S-v1 7.44; B3 val ≥ 14.43 | Không hiệu quả |
+| Gate mạnh hơn, trừ density prompt chung (E12) | S-v1 tới 3.70 nhưng test tới 14.54 | Không hiệu quả. Đánh đổi ảnh thưa – đông |
+| Hiệu chỉnh hậu kỳ, timestep t = 1 (E9, E10) | Isotonic test 13.65; t = 1 test 11.82 | Không hiệu quả |
+| Prompt sai class, bất định template (E6, E8) | Class gần nghĩa đếm như class đúng; bỏ 20% ảnh bất định: lỗi tương đối 0.198 → 0.091 | Phân tích |
+| Nhiễu ảnh, CARPK, trái cây (E11, E14, E20) | Blur σ = 2: 7.33 → 17.31; CARPK 8.62 (paper 8.61); trái cây MAE 4.47, đếm thừa | Phân tích |
 
-### Những điểm code gốc khác paper
-
-- Paper trích đặc trưng ở timestep t = 1, code dùng t = 0 không nhiễu nên suy luận tất định.
-- Weight decay trong README là 5e-5, paper ghi 1e-4.
-- Metric in nhãn "MSE" nhưng thực chất là RMSE.
+Code gốc khác paper: dùng t = 0 thay vì t = 1, weight decay 5e-5 thay vì 1e-4, nhãn "MSE" thực chất là RMSE.
 
 ---
 
