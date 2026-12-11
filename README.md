@@ -61,68 +61,65 @@ So sánh công bằng: xem 6.4. Ghi rõ FSC-147-S **v1 (196 ảnh, bản paper)*
 
 ### 4.1 Baseline tái lập
 
-Cấu hình: checkpoint chính thức `best_model_paper.pth`, seed 42, stride 384 (không chồng lấn), fp32, `chunk=4`, prompt = tên class. Kaggle T4, torch 2.11.0+cu130, transformers 4.57.6, repo commit `289d3fb`. Kết quả: `results/baseline/`.
+Checkpoint chính thức, stride 384, fp32, prompt = tên class, seed 42, Kaggle T4 (torch 2.11, transformers 4.57). Kết quả: `results/baseline/`.
 
-| Tập | MAE công bố | RMSE công bố | Nguồn | MAE nhóm chạy lại | RMSE nhóm chạy lại |
-|---|---|---|---|---|---|
-| FSC-147 val | 13.78 | 58.78 | README repo | 13.80 | 58.92 |
-| FSC-147 test | 11.76 | 97.86 | README repo / paper Bảng 1 | 11.67 | 97.63 |
-| FSC-147-S v1 (196 ảnh) | 4.69 | 8.06 | paper Bảng 2 | 4.69 | 8.06 |
-| FSC-147-S v2 (230 ảnh) | 5.99 | 10.55 | README repo | 5.99 | 10.55 |
-| CARPK (459 ảnh test) | 8.61 | 13.47 | paper Bảng 3 | 8.62 | 13.48 |
+| Tập | MAE / RMSE công bố | MAE / RMSE nhóm chạy |
+|---|---|---|
+| FSC-147 val | 13.78 / 58.78 | 13.80 / 58.92 |
+| FSC-147 test | 11.76 / 97.86 | 11.67 / 97.63 |
+| FSC-147-S v1 (196 ảnh) | 4.69 / 8.06 | 4.69 / 8.06 |
+| FSC-147-S v2 (230 ảnh) | 5.99 / 10.55 | 5.99 / 10.55 |
+| CARPK | 8.61 / 13.47 | 8.62 / 13.48 |
 
-Chênh lệch nhỏ ở val/test nhiều khả năng do khác phiên bản thư viện (paper dùng torch 1.11, transformers 4.19.2).
+Lệch nhỏ ở val/test nhiều khả năng do khác phiên bản thư viện (paper: torch 1.11, transformers 4.19.2).
 
-### 4.2 Phân tích lỗi baseline (từ CSV từng ảnh)
+### 4.2 Phân tích lỗi baseline
 
-- **Lỗi tập trung ở vài ảnh rất đông.** Test: riêng 5 ảnh chiếm 33% tổng sai số tuyệt đối. Bỏ 5 ảnh đó thì MAE còn 7.82, RMSE còn 20.23. Ảnh `1123` (markers, GT 3701, dự đoán 526) gần như quyết định RMSE.
-- **Ảnh đông bị đếm thiếu có hệ thống.** Nhóm GT > 500: bias −267 (val) và −413 (test). Nhóm GT 200–500 trên val: bias −57. Ứng viên: TTA phóng to ảnh (A3), vì lúc train có rescale ×[1, 2] mà lúc test thì không.
-- **Một số ảnh bị bỏ sót hoàn toàn hoặc đếm nhầm vật thể.** Test: sheep `7042`, `7075` (GT ~195, dự đoán 0); legos `7171` (GT 13, dự đoán 809). Ứng viên: prompt ensemble (A2).
-- **FSC-147-S (số lượng nhỏ) bị đếm thừa.** 86–88% ảnh có dự đoán > GT, bias +4.2 (v1) / +5.7 (v2) ở nhóm GT ≤ 20. Ví dụ `4058` lighters (GT 1, dự đoán 62). Liên quan độ nhạy với text (A4).
-- 92% ảnh có W > 384 nên phải chia nhiều cửa sổ; không ảnh nào phải pad. Đây là căn cứ cho A1.
+- **Lỗi dồn vào vài ảnh rất đông:** 5 ảnh test chiếm 33% tổng sai số; bỏ chúng thì MAE 7.82. Ảnh GT > 500 bị đếm thiếu có hệ thống (bias −413 trên test).
+- **Ảnh ít vật bị đếm thừa:** 86–88% ảnh FSC-147-S có pred > GT (bias +4.2 / +5.7), ví dụ lighters GT 1 → 62.
+- **Bỏ sót hoặc đếm nhầm vật:** sheep GT ~195 → 0; legos GT 13 → 809.
 
 ### 4.3 Các phương án chính
 
-Chọn cấu hình trên val, test chạy một lần. p là Wilcoxon cặp từng ảnh so với baseline (MAE val 13.80, test 11.67, FSC-147-S v1 4.69, v2 5.99). Chi tiết từng thí nghiệm ở thẻ mục 6.3.
+Chọn cấu hình trên val, test chạy một lần; p là Wilcoxon từng ảnh so với baseline. Chi tiết ở thẻ 6.3.
 
-| # | Phương án | Loại | Kết quả | Kết luận |
-|---|---|---|---|---|
-| PA1 | Zoom đa tỉ lệ (A8, thẻ E13): median số đếm ở ×1, ×1.5, ×2 khi pred0 > 100 | Suy luận | Test 11.67 → **10.94** (p = 0.018; 97 ảnh tốt lên / 74 tệ đi); FSC-147-S gần như không đổi | ✅ Tốt nhất trên test. Nhưng nếu chọn một cấu hình trên val giữa các họ thì val chọn A7; Bonferroni cho 3 họ đưa p lên 0.053 |
-| PA2 | Gate density bằng cross-attention của model (A14, thẻ E7): `attn > 0.15` | Suy luận | Test 11.62 (p = 1.1e-9; 484 / 339); S-v1 4.53 (p = 3.2e-12); S-v2 5.71 (p = 4.0e-16); CARPK 8.62 → 8.02 (p = 0.048) | ⚠️ Có ý nghĩa thống kê nhưng rất nhỏ: chỉ cắt density nền, không chặn đếm vật nổi bật. Nhân đều ×0.992 cho test 11.51 |
-| PA3 | Fine-tune decoder với hard negative (B2, thẻ E15) | Train | Số đếm class gần nghĩa 37.4 → 1.2; val 13.80 → 45.25 / 40.99 (bước 750 / 1500) | ❌ Val chọn checkpoint gốc, test không chạy. Đếm thiếu khắp nơi vì loss gốc không giữ độ lớn số đếm |
-| PA4 | B2 + loss số đếm tương đối cho mẫu dương (B2 v2, thẻ E17, E21) | Train | Val 39.85; tổng pred / tổng GT trên val 0.38. Kiểm tra E21: pred / GT trên ảnh train 1.00, trên val 0.38 | ❌ Val chọn checkpoint gốc, test không chạy. Fit số đếm trên train nhưng đếm thiếu trên ảnh/class chưa thấy |
-| PA5 | fp16 (autocast) + vá tràn số trong attention của decoder (A3, thẻ E4) | Suy luận | 300 ảnh val: NaN 179 → 0; MAE 17.979 so với 17.978 (fp32); nhanh 2.8× trên T4 | ✅ Tăng tốc, MAE không đổi |
-| PA6 | Fine-tune HSCM + Counter, backbone đóng băng (B1, thẻ E19) | Train | S-v1 4.69 → **3.35** (p = 1.07e-14); S-v2 5.99 → 4.28 (p = 5.8e-20); test 11.30 (p = 0.924); val 14.33 (tệ hơn) | ⚠️ Tốt nhất trên ảnh ít vật, test không có ý nghĩa. Mới chạy seed 42; có xu hướng giảm số đếm (nhân đều ×0.7 cho S-v1 3.33) |
+| # | Phương án | Kết quả | Kết luận |
+|---|---|---|---|
+| PA1 | Zoom đa tỉ lệ, median số đếm ×1/×1.5/×2 khi pred0 > 100 (A8, E13) | Test 11.67 → **10.94** (p = 0.018); FSC-147-S gần như không đổi | ✅ Tốt nhất trên test; Bonferroni 3 họ zoom đưa p lên 0.053 |
+| PA2 | Gate density bằng cross-attention `attn > 0.15` (A14, E7) | Test 11.62; S-v1 4.53, S-v2 5.71; CARPK 8.02 (đều p < 0.05) | ⚠️ Có ý nghĩa nhưng nhỏ: chỉ cắt density nền |
+| PA3 | Fine-tune decoder với hard negative (B2, E15) | Class gần nghĩa 37.4 → 1.2; val 13.80 → 40.99 | ❌ Đếm thiếu khắp nơi; val chọn checkpoint gốc |
+| PA4 | B2 + loss số đếm cho mẫu dương (B2 v2, E17, E21) | Val 39.85; pred/GT 1.00 trên train, 0.38 trên val | ❌ Không tổng quát sang ảnh/class chưa thấy |
+| PA5 | fp16 + vá tràn số attention decoder (A3, E4) | NaN 179 → 0 ảnh; MAE không đổi; nhanh 2.8× | ✅ Tăng tốc miễn phí |
+| PA6 | Fine-tune HSCM + Counter, backbone đóng băng (B1, E19) | S-v1 4.69 → **3.35**, S-v2 5.99 → 4.28 (p < 1e-13); test 11.30 (p = 0.92); val 14.33 | ⚠️ Tốt nhất trên ảnh ít vật; mới 1 seed |
 
 ### 4.4 Các hướng phụ
 
 | Mã (thẻ) | Hướng | Kết quả chính | Kết luận |
 |---|---|---|---|
-| A1 (E1) | Cửa sổ trượt chồng lấn, stride 192 / 256 | Val 13.76 (stride 192); đóng góp trên test −0.006; S-v1 4.69 → 5.04 do ảnh `6894` | ❌ Không hiệu quả, tốn 1.5× |
-| A3 (E2) | TTA lật ngang | Val 13.68 (−0.12) | ❌ Lợi rất nhỏ, tốn 2× |
-| A3 (E3) | Adaptive zoom ×2 khi pred0 > 200 (+ stride 192) | Val 12.37; test 11.57 (p = 0.13) | ⚠️ Val tốt, không chuyển sang test |
-| A7 (E13) | E3 + điều kiện bất đồng prompt T2/T0 | Test 11.50 (p = 0.028) | ⚠️ Cấu hình val chọn giữa các họ zoom, thua A8 trên test |
-| A13 (E13) | Dịch lưới cửa sổ 96 / 192 / 288 px | 300 ảnh test: 7.31–7.34 so với 7.33 (p > 0.7) | ❌ Không đổi |
-| A2 (E5) | Prompt template / ensemble | T2 "a photo of a number of {cls}": test 11.36 (p = 0.09); S-v1 7.44, S-v2 8.80 (p < 0.01, tệ hơn) | ❌ Đánh đổi ảnh thưa – ảnh đông |
-| A4 (E6) | Prompt sai class (near / random / far) | Test: tỉ lệ pred_sai / pred_đúng 1.00 (near), 0.006 (far), p = 9e-136; S-v1: prompt sai gần như không giảm số đếm | 🔍 Không phân biệt class gần nghĩa; ảnh ít vật thì đếm vật nổi bật |
-| A9 (E6) | Tỉ lệ đếm prompt sai theo cosine cặp class | Ngưỡng cosine 0.195 (CI 95% 0.18–0.22) trên test; S-v1 không có ngưỡng | 🔍 Chuyển trạng thái rất hẹp |
-| A6 (E8) | Độ bất đồng giữa template làm điểm bất định | Spearman 0.60 (val) / 0.46 (test); bỏ 20% ảnh bất định nhất: lỗi tương đối test 0.198 → 0.091 | 🔍 Mù với lỗi mọi template cùng mắc |
-| A10 (E9) | Hiệu chỉnh số đếm hậu kỳ (scale / isotonic) | Scale: hệ số tối ưu 1.00; isotonic: test 13.65 (tệ hơn, p ≈ 0) | ❌ Bias theo GT, không theo pred |
-| A11 (E10) | Timestep t = 1 như paper | Test 11.82 (p = 2e-6); thêm nhiễu 11.84 | ❌ Tệ hơn nhẹ, giữ t = 0 |
-| A12 (E11) | Độ bền với nhiễu ảnh (300 ảnh test, sạch 7.33) | Blur σ = 2: 17.31; nhiễu σ = 15: 9.74 (p < 1e-6); JPEG, sáng/tối, thu nhỏ ½: không đổi có ý nghĩa | 🔍 Giòn với blur và nhiễu |
-| A14b (E12) | Gate attention thô / chuẩn hóa toàn ảnh, tập chọn có mẫu âm | `img > 0.2`: test 11.70 (p = 3e-4, tệ hơn); S-v1 4.37, S-v2 5.39 | ❌ Không thắng E7; ảnh đông bị đếm thiếu |
-| A16 (E12) | Trừ density của prompt chung `objects` | `sub0.25`: test 14.54, val 16.28; S-v1 3.70, S-v2 4.81 | ❌ Xóa cả vật thật |
-| A15 (E14) | CARPK (chéo miền) | Tái lập 8.62 / 13.48 (paper 8.61 / 13.47) | ✅ Khớp paper |
-| A5 (E20) | Chéo miền: tập trái cây (147 cặp ảnh–lớp) | MAE 4.47, RMSE 9.79, bias +4.21; đếm thừa 120/147 cặp; luôn đoán 1 cho MAE 1.12 | 🔍 Đếm thừa trên ảnh ít vật |
-| B3 (E16) | Prompt tuning (CoOp, 4 vector ngữ cảnh) | Val 14.43–15.65; train loss không giảm | ❌ Val chọn baseline, test không chạy |
-| B3 v2 (E18) | B3 + loss số đếm | Val 14.43 / 17.36 / 15.68 (bước 0 / 400 / 800) | ❌ Val chọn baseline, test không chạy |
+| A1 (E1) | Cửa sổ chồng lấn stride 192/256 | Val 13.76; test gần như không đổi | ❌ |
+| A3 (E2) | TTA lật ngang | Val 13.68 | ❌ Lợi rất nhỏ, tốn 2× |
+| A3 (E3) | Adaptive zoom ×2 khi pred0 > 200 | Val 12.37; test 11.57 (p = 0.13) | ⚠️ Không chuyển sang test |
+| A7 (E13) | E3 + điều kiện bất đồng prompt | Test 11.50 (p = 0.028) | ⚠️ Thua A8 |
+| A13 (E13) | Dịch lưới cửa sổ | Không đổi (p > 0.7) | ❌ |
+| A2 (E5) | Prompt template / ensemble | Test 11.36 (p = 0.09); S-v1 7.44 (tệ hơn) | ❌ Đánh đổi ảnh thưa – đông |
+| A4 (E6) | Prompt sai class | pred sai/đúng: 1.00 (gần nghĩa), 0.006 (xa) | 🔍 Không phân biệt class gần nghĩa |
+| A9 (E6) | Đếm prompt sai theo cosine cặp class | Ngưỡng cosine ≈ 0.195 | 🔍 Chuyển trạng thái rất hẹp |
+| A6 (E8) | Bất đồng template làm điểm bất định | Spearman 0.46 (test); bỏ 20% ảnh: lỗi tương đối 0.198 → 0.091 | 🔍 Mù với lỗi mọi template cùng mắc |
+| A10 (E9) | Hiệu chỉnh số đếm hậu kỳ | Scale tối ưu 1.00; isotonic test 13.65 | ❌ Bias theo GT, không theo pred |
+| A11 (E10) | Timestep t = 1 như paper | Test 11.82 (p = 2e-6) | ❌ Giữ t = 0 |
+| A12 (E11) | Độ bền với nhiễu ảnh | Blur σ = 2: 7.33 → 17.31; JPEG, độ sáng: không đổi | 🔍 Giòn với blur và nhiễu |
+| A14b (E12) | Gate attention thô / chuẩn hóa | Test 11.70 (tệ hơn); S-v1 4.37 | ❌ Không thắng E7 |
+| A16 (E12) | Trừ density prompt `objects` | Test 14.54; S-v1 3.70 | ❌ Xóa cả vật thật |
+| A15 (E14) | CARPK | 8.62 (paper 8.61) | ✅ Khớp paper |
+| A5 (E20) | Chéo miền: tập trái cây | MAE 4.47, đếm thừa 120/147 cặp | 🔍 Đếm thừa ảnh ít vật |
+| B3 (E16) | Prompt tuning (CoOp) | Val 14.43–15.65 | ❌ Val chọn baseline |
+| B3 v2 (E18) | B3 + loss số đếm | Val ≥ 14.43 | ❌ Val chọn baseline |
 
-### Những điểm code gốc khác paper (cần nêu trong báo cáo)
+### Những điểm code gốc khác paper
 
-- Paper ghi trích đặc trưng ở timestep **t = 1**, còn code dùng **t = 0** và không thêm nhiễu (`models/reg_model.py`). Vì vậy suy luận hoàn toàn tất định.
-- Lệnh train trong README dùng weight decay **5e-5**, còn paper ghi **1e-4**.
-- FSC-147-S có hai phiên bản: v1 (196 ảnh) và v2 (230 ảnh).
-- Metric được in ra với nhãn "MSE" nhưng thực chất là RMSE.
+- Paper trích đặc trưng ở timestep t = 1, code dùng t = 0 không nhiễu nên suy luận tất định.
+- Weight decay trong README là 5e-5, paper ghi 1e-4.
+- Metric in nhãn "MSE" nhưng thực chất là RMSE.
 
 ---
 
